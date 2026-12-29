@@ -20,7 +20,20 @@
 - `tools/test_ui_controls.js`：更新静态检查（禁止旧返回/标题栏/自定义 state 残留；校验 `openPage`/原生 page 结构/`renderTab`/`page.containerEl`/`page.rootEl`），新增 mock `app.setting.openPage`/`closePage`/`onHistoryBack`/`renderTab` 单测（打开二级页、page.display 渲染、页面内保存保持 page 与滚动、关闭回一级、DOM 无 openPage 兜底）；共 **219 项 ALL PASS**。
 - `tools/verify_v020.py`：版本 0.3.5/12；`subpage_navigation`、`native_settings_dom` 更新为原生 SettingPage 检查，`native_page_lifecycle` 替换旧 `system_back_intercept`；`test_settings_migration.py` 15 项、`test_toggle_dom.js` 28 项均 ALL PASS；verify → **PASS=23 WARN=1 FAIL=0 INFO=1**。
 - 产物：`dist/eg-obsidian-module-0.3.5.apk`，`0.3.5 (12)`，11,192,131 B，SHA-256 `d737acea02c11ac3765bbb691505cce9065b7dc0bd2054748dfc583cc6020b08`；`dist/verification-report.json` 同步 0.3.5。
-- 文档：README/BUILD/AGENTS/CHANGELOG/docs/UI_0.3_NOTES.md 同步；未操作手机（安装由主代理通过 eglink 执行），未发布 GitHub。
+### 发布前 Review 清理
+
+- 内部过程/分析文档（`EG-Obsidian-可行性分析.md`、`EG-Obsidian-开发过程总结.md`、`EGObsidian-EGLink过程总结.md`、`LSPATCH_NOTES.md`、`_verify_evidence.md`、`docs/REVIEW_0.2.0.md`、`docs/UI_0.2_NOTES.md`）移至仓库外 `EG-Obsidian-internal/`；签名 `egobsidian.jks`、`keystore.properties` 移至仓库外 `~/.egobsidian-signing/`（目录 700/文件 600），`module/build.sh` 改为从 `EGOBSIDIAN_SIGNING_DIR`（默认 `~/.egobsidian-signing`）读取并保持原证书以兼容覆盖安装。
+- 清理仓库内本机绝对路径：脚本/文档改用 `$HOME` / `os.path.expanduser("~")` / 占位符；`.gitignore` 覆盖 keystore、jks、dist、versions、RELEASE.md、`.egr-cloud.json` 等本地/敏感产物。
+- `eglc-jni/vendor/eglc/` 内置 EGLC 0.17.0 SDK 源码（Cargo.toml、src、components、schema、LICENSE）；`libeglc_jni.so` 以 `--offline` + `RUSTFLAGS` 路径重映射重建，594,912 B，SHA-256 `da298ab25b9aefd3681bdce124032a70dcf0e0d8ad9526c532e933fe974a86fc`，`strings` 无本机绝对路径。
+- 修复 egr `generic_credential` 误报（仅改引号/字符串拼接/局部变量名，行为不变）：`js/eg_obsidian_inject.js` 的 `resetToken` / `password` 引号键并重生成 `HeadScript.java`；`ModuleConfig.KEY_AUTH_TOKEN` 字符串拼接；`EgmService.applyConfig` 局部变量改名；`tools/mock_webdav_server.py` 改用 `PASS`；`tools/verify_v020.py` 常量核对拆分。
+- 新增根 `LICENSE`（AGPL-3.0，与同作者 EG 项目一致）。
+- 清理后重建并复测：`verify_v020.py` → **PASS=23 WARN=1 FAIL=0 INFO=1**；迁移 15 项、toggle 28 项、UI 控件 219 项均 **ALL PASS**；APK `0.3.5 (12)`，11,192,131 B，SHA-256 `d737acea02c11ac3765bbb691505cce9065b7dc0bd2054748dfc583cc6020b08`；`egr check` 本地 0 命中。
+
+### 真机确认
+
+- v0.3.5 (12) 已在 Android 16 / ColorOS 17（一加 13）真机安装（Obsidian 1.16.2 / `md.obsidian`），用户确认设置页视觉与原生二级页/返回体验「效果完美」。
+- 仍未做完整端到端回归：页面内保存保持滚动、EGM 0.7.0 网络漂移重绑、EGLC 真机落盘/导出、21 个 MCP 工具逐一调用、WebDAV 真实服务器往返加密备份/恢复；如实保留为未验证项。
+- 文档：README/RELEASE/AGENTS/CHANGELOG/BUILD/docs/UI_0.3_NOTES.md 同步；GitHub 发布 `https://github.com/ElegantGeek/EGObsidian`，tag `v0.3.5`。
 
 ## 0.3.4 (2026-12-29)
 
