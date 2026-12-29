@@ -25,7 +25,7 @@
 ### 真机确认
 
 - v0.3.6 (13) 已由主代理安装到一加 13 / Android 16 / ColorOS 17（Obsidian 1.16.2 / `md.obsidian`），核对 versionName `0.3.6` / versionCode `13` / APK SHA-256 `f4613b55dad2ab782c99d639d8076b582f4f266e5c8d7e0026440defb44d0086` 一致，Obsidian 已打开一次；v0.3.6 去重标题、stepper 溢出与 chips 紧凑的真机截图视觉仍待用户确认。
-- GitHub 发布 `https://github.com/ElegantGeek/EGObsidian`，tag `v0.3.6`。
+- GitHub Release `https://github.com/ElegantGeek/EGObsidian/releases/tag/v0.3.6`（tag `v0.3.6`，4 个资产）。
 
 ## 0.3.5 (2026-12-29)
 
