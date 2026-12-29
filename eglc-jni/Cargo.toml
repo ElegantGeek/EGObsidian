@@ -1,0 +1,22 @@
+[package]
+name = "eglc_jni"
+version = "0.1.0"
+edition = "2021"
+description = "JNI bridge for EGLC 0.17.0 embedded inside the EGObsidian LSPosed module"
+license = "MIT"
+publish = false
+
+[lib]
+name = "eglc_jni"
+crate-type = ["cdylib"]
+
+[dependencies]
+eglc = { path = "vendor/eglc" }
+jni = { version = "0.21.1", default-features = false }
+
+[profile.release]
+opt-level = 3
+strip = true
+# Panic strategy kept at the default unwind: every JNI entry point wraps the body
+# in catch_unwind, so a Rust panic becomes an error JSON string instead of
+# unwinding across the FFI boundary.

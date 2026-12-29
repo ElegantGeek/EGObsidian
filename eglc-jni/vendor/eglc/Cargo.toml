@@ -1,0 +1,33 @@
+[package]
+name = "eglc"
+version = "0.17.0"
+edition = "2021"
+description = "EGLC: embeddable Rust structured logging SDK with framed segmented storage, query, stats and JSONL export."
+license = "MIT"
+authors = ["ElegantGeek"]
+repository = "https://github.com/ElegantGeek/eglc"
+documentation = "https://docs.rs/eglc"
+readme = "README.md"
+keywords = ["logging", "structured-logging", "jsonl", "embedded"]
+categories = ["development-tools::debugging", "development-tools::testing"]
+exclude = ["components", "meta", "scripts", "RELEASE.md"]
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = []
+log-bridge = ["eglc-core/log-bridge"]
+panic-hook = ["eglc-core/panic-hook"]
+
+[dependencies]
+eglc-core = { path = "components/eglc-core" }
+eglc-export = { path = "components/eglc-export" }
+eglc-query = { path = "components/eglc-query" }
+eglc-storage = { path = "components/eglc-storage" }
+
+[dev-dependencies]
+log = "0.4"
+
+[package.metadata.docs.rs]
+all-features = true

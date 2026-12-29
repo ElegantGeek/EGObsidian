@@ -1,0 +1,26 @@
+# Build / dependencies / caches
+build/
+target/
+node_modules/
+__pycache__/
+.idea/
+.git/
+dist/
+versions/
+*.apk
+*.tar.gz
+*.zip
+*.log
+local.properties
+lspatch/lspatch.jar
+lspatch/*.apk
+
+# Release tooling local state
+RELEASE.md
+.egr-cloud.json
+
+# Signing materials (never commit)
+*.jks
+*.keystore
+keystore.properties
+module/keystore/

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">EGObsidian</string>
+    <string name="module_description">为 Obsidian 注入本地 MCP 服务、WebView 桥接与日志（纯注入模块，无独立界面）</string>
+</resources>

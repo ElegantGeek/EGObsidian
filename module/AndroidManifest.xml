@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.elegantgeek.egobsidian">
+
+    <uses-sdk
+        android:minSdkVersion="26"
+        android:targetSdkVersion="35" />
+
+    <!-- EGM 0.6.0 本地 HTTP 监听必需：AAR 的 manifest 不会被本工程 aapt2 link 合并，必须手写声明。 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <queries>
+        <package android:name="md.obsidian" />
+    </queries>
+
+    <!--
+      EGObsidian 为纯注入 LSPosed 模块：不提供 launcher Activity、不提供独立 UI。
+      配置只保存在 Obsidian 主进程私有 SharedPreferences，不经过广播 / Provider 传递令牌。
+      所有界面（MCP / WebDAV / 日志面板）均在 Obsidian WebView 内由注入脚本渲染。
+    -->
+    <application
+        android:name=".McpApp"
+        android:label="@string/app_name"
+        android:description="@string/module_description"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:hasCode="true">
+    </application>
+</manifest>
