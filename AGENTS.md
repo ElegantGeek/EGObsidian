@@ -55,7 +55,7 @@
   - 首次真机覆盖安装需确认一级页只显示概览/摘要入口、进入二级页与返回恢复滚动正常、二级页内开关/stepper/chips 保存重渲染不跳回一级或顶部、旧配置 schema 5→6 迁移后 `bindAddresses` 符合预期、官方三开关原值保持、监听网卡统一多选列表（含 127.0.0.1 普通项/全选/清空/刷新）正常、EGM 0.7.0 IP 变化重绑正常、宿主日志无相关报错（未操作手机）。
   - v0.2.4 历史保活移除首次真机覆盖安装验证仍未执行（保留为遗留项）。
   - `eglink` 真机连接/安装链路本轮未继续执行；AGENTS.md 登记与 egabout 引用清单核对以本机 CLI 输出为准。
-  - GitHub 仓库已发布 v0.3.5、v0.3.6 与 v0.3.7：v0.3.7 Release `https://github.com/ElegantGeek/EGObsidian/releases/tag/v0.3.7`（public、main、tag `v0.3.7`，4 个资产，Latest）；v0.3.6 Release `https://github.com/ElegantGeek/EGObsidian/releases/tag/v0.3.6`；v0.3.5 历史版本目录与 Release 保留不动。
+  - GitHub 仓库已发布 v0.3.5、v0.3.6、v0.3.7 与 v0.3.8：v0.3.8 Release `https://github.com/ElegantGeek/EGObsidian/releases/tag/v0.3.8`（public、main、tag `v0.3.8`，4 个资产，Latest）；v0.3.7 Release `https://github.com/ElegantGeek/EGObsidian/releases/tag/v0.3.7`；v0.3.6 Release `https://github.com/ElegantGeek/EGObsidian/releases/tag/v0.3.6`；v0.3.5 及更早历史版本目录与 Release 保留不动。
 - 引用清单（关于页展示）：
   | 名称（项目 / 组件） | 一句说明（版本可写实际使用版本或最新版） |
   |---|---|

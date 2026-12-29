@@ -23,6 +23,7 @@
 - 结果：verify **PASS=28 WARN=1 FAIL=0 INFO=1**（仅 v1 签名可选 WARN）；迁移 15 项、toggle 28 项、UI 233 项全 **ALL PASS**；`egabout check .` **PASS**；`egspec validate --project .` **PASS (6/6)**；`egr --json check --dir .` **0 命中**。
 - 本轮未操作手机；由主代理安装确认后再按 egr 发布 v0.3.8，v0.3.5/v0.3.6/v0.3.7 历史目录与 Release 保留不动。
   - 真机确认：v0.3.8 (16) 已由主代理安装到一加 13，`versionName=0.3.8 / versionCode=16`，设备端 base.apk SHA-256 `2ce1e662ab7d594343d5359ff9999f570ff5008e2e4c290f6c634aef4326c056` 与本地完全一致，已启动 Obsidian 一次；session nonce 后主 WebView 功能与外部页面隔离仍待用户真机确认。
+  - GitHub Release `https://github.com/ElegantGeek/EGObsidian/releases/tag/v0.3.8`（tag `v0.3.8`，Latest，4 个资产）；v0.3.5 / v0.3.6 / v0.3.7 历史 Release 与版本目录保留不动。
 
 ## 0.3.7 (2026-12-29)
 
