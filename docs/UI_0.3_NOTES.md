@@ -165,3 +165,24 @@
 - 确认无自造返回逻辑、无 pageStack 双接管、运行时 JS 无 `.eg-subpage-*` / `notifyListeners` / `installBackIntercept` / `setting-page-back-button` / `renderSubpageHeader` 引用；系统返回、顶部返回、左缘滑动、tab 切换、DOM 兜底均安全。
 - 测试：`tools/test_ui_controls.js` 219 项 ALL PASS（含 mock openPage/closePage/renderTab/页面保存保持当前 page 与滚动）；verify 新增 `native_page_lifecycle` 并更新 `subpage_navigation`/`native_settings_dom`，**PASS=23/WARN=1/FAIL=0/INFO=1**；迁移 15 项、toggle 28 项 ALL PASS。
 - 产物：`dist/eg-obsidian-module-0.3.5.apk`，11,192,131 B，SHA-256 `d737acea02c11ac3765bbb691505cce9065b7dc0bd2054748dfc583cc6020b08`，`0.3.5 (12)`；未操作手机。
+
+
+## 12. v0.3.6 设置二级页去重与 stepper 溢出修复
+
+### 12.1 去掉重复标题与说明
+
+- 手机端（`.is-phone .modal.mod-settings`）隐藏二级页自身的重复 `.setting-page-titlebar`，只保留顶部原生返回标题作为唯一标题；非手机/桌面保留原生 titlebar 返回按钮。配套 `.setting-page-content` 顶部 `padding-top: 8px` 且首组 `margin-top: 0`，避免留大空白。
+- 9 个二级页首组统一改为无标题卡片 `beginGroup(content, '')`，不再生成与页面标题同名的分组标题；仅日志结果、备份快照等真正独立分区保留标题。
+- 行标题/说明去重：端口行改「端口号」（`1024–65535，冲突自动顺延。`），常用端口 desc 省略；监听网卡顶部单句说明，`127.0.0.1` 行 meta 仅「本机回环」并去掉 label/iface 重复；排除项顶部仅「开启的项不备份。」、每项 desc 去掉重复后缀；连接配置/备份间隔/快照/日志级别/日志筛选删重复说明与底部重复状态；一级 9 个入口 description 精简为一句话，右侧摘要保留。
+- 保留全部功能：`app.setting.openPage`/`closePage` 原生二级页与返回、9 个二级入口、native setting-group 卡、EGM 0.7.0 统一 IPv4 列表、页面内保存保持滚动、官方三开关默认 true、无 EGK。
+
+### 12.2 stepper 溢出修复
+
+- `settingRow` 不再给自定义 `eg-stepper` 行加原生 `mod-stepper`，避免手机端原生横向 info+control 挤压控件；自定义行保留 `eg-control-wide` 并额外设置 `width: 100%; flex: 1 1 100%`，info 在上、stepper 全宽在下。
+- `.eg-stepper` 保持 `flex-wrap: nowrap`，按钮 `min-width: 36px`、值 `64px`，5 个控件在 360dp 内容宽内完整显示；`.eg-chips` 收紧为 `gap: 5px`，chip `padding: 4px 9px`、`min-height: 30px`，避免 5 个端口 chips 出现 4+1 孤行（若仍换行不溢出）。
+
+### 12.3 校验与产物
+
+- `verify_v020.py` 升级 0.3.6/13：新增检查无 `row.classList.add('mod-stepper')`、手机隐藏重复 titlebar CSS、顶部间距收敛、chips 紧凑间距、9 个二级页首组无标题且无同名分组、无重复底部说明、一级 desc 精简；`test_ui_controls.js` 同步新增断言。
+- 结果：verify **PASS=23 WARN=1 FAIL=0 INFO=1**；迁移 15 项、toggle 28 项、UI 控件全 **ALL PASS**。
+- 产物：`dist/eg-obsidian-module-0.3.6.apk`，11,192,131 B，SHA-256 `f4613b55dad2ab782c99d639d8076b582f4f266e5c8d7e0026440defb44d0086`，`0.3.6 (13)`；本轮未操作手机、未发布 GitHub（主代理安装确认后再按 egr 发布）。

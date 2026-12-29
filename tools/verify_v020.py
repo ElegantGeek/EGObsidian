@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EGObsidian v0.3.5 主机侧只读综合静态校验脚本。
+"""EGObsidian v0.3.6 主机侧只读综合静态校验脚本。
 
 从项目根目录运行：
 
@@ -137,8 +137,8 @@ LIB_FILES = [
     "module/libs/libxposed-api-102.jar",
 ]
 
-EXPECTED_VERSION = "0.3.5"
-EXPECTED_VERSION_CODE = "12"
+EXPECTED_VERSION = "0.3.6"
+EXPECTED_VERSION_CODE = "13"
 BRAND_NAME = "EGObsidian"
 BANNED_BRAND = "EG " + "Obsidian"  # 禁止用户可见文案出现带空格品牌名
 APK_REL = f"dist/eg-obsidian-module-{EXPECTED_VERSION}.apk"
@@ -1012,16 +1012,18 @@ def check_egm07_and_ui(root: str, info: Dict[str, object]) -> None:
     # UI interaction presence + forbidden input patterns
     required_ui = ("eg-chips", "eg-chip", "is-selected", "eg-stepper", "eg-stepper-value", "eg-step-btn",
                    "passwordField", "eg-password-wrap", "eg-eye-btn", "监听网卡", "刷新网卡",
-                   "EGM 0.7.0 只监听勾选的具体 IPv4；127.0.0.1 与其它网卡同为普通可选项",
-                   "127.0.0.1 · 本机回环", "常用端口", "全选", "清空", "当前离线，保留已选",
-                   "确认重置", "开启的项不备份", "保留的自定义规则", "最低记录级别", "日志级别筛选",
+                   "勾选要监听的 IPv4；127.0.0.1 为普通项，至少保留一个。",
+                   "本机回环", "常用端口", "全选", "清空", "当前离线，保留已选",
+                   "确认重置", "开启的项不备份", "保留的自定义规则", "最低记录级别", "最低级别", "日志级别筛选",
                    "target 列表", "每页条数", "排序", "最新优先", "最早优先", "30 秒", "1 小时")
     missing_ui = [t for t in required_ui if t not in js]
     if missing_ui:
         problems.append("JS 缺少交互 UI 关键项: " + ", ".join(missing_ui))
     forbidden_ui = ("textArea(", "this.select(", "textInput(s.mcp.port", "textInput(s.webdav.intervalSec",
                     "全部网卡", "风险自担", "固定监听", "固定本机回环", "本机回环（已锁定）",
-                    "toggle(true, null, true)", "EGM 0.6.0")
+                    "toggle(true, null, true)", "EGM 0.6.0", "row.classList.add('mod-stepper')",
+                    "端口范围 1024–65535", "筛选条件用 chips 点选",
+                    "级别顺序：trace < debug < info < warn < error < fatal。")
     for token in forbidden_ui:
         if token in js:
             problems.append("JS 仍存在输入式/旧模式 UI 反模式: " + token)
@@ -1272,15 +1274,42 @@ def check_subpage_navigation(root: str) -> None:
                      "self.settingRow('读工具'", "self.settingRow('服务器地址'",
                      "self.settingRow('日志级别筛选'", "self.settingRow('target 列表'",
                      "self.settingRow('每页条数'", "eg-log-list", "eg-snapshot-list",
-                     "全选", "清空", "刷新网卡", "127.0.0.1 · 本机回环",
-                     "EGM 0.7.0 只监听勾选的具体 IPv4；127.0.0.1 与其它网卡同为普通可选项",
-                     "当前离线，保留已选；上线前不会监听", "var content = container;"):
+                     "全选", "清空", "刷新网卡", "本机回环",
+                     "勾选要监听的 IPv4；127.0.0.1 为普通项，至少保留一个。",
+                     "当前离线，保留已选", "var content = container;"):
         if required not in sub:
             problems.append("二级页缺少原有交互/EGM 0.7.0 语义: " + required)
     if "if (isSubpage && subpages[pageKey]) {" not in rp or "subpages[pageKey]();" not in rp:
         problems.append("renderPanel 未按原生 pageKey 分派二级页到 page.containerEl")
     if "bridge._stateCache = null;" not in rp or "self.renderSubpageContent(pageKey, pageObj, savedScroll);" not in rp:
         problems.append("保存重渲染路径未保持当前二级页/滚动")
+    # v0.3.6：二级页去重（首组无标题、不重复同名分组/说明/底部状态），一级 desc 精简
+    if sub.count("beginGroup(content, '')") < 9:
+        problems.append("二级页首组未统一使用无标题 beginGroup(content, '')")
+    for dup in ("beginGroup(content, '端口')", "beginGroup(content, '监听网卡')", "beginGroup(content, '工具权限')",
+                "beginGroup(content, '连接配置')", "beginGroup(content, '备份间隔')",
+                "beginGroup(content, '排除项（开启的项不备份）')", "beginGroup(content, '快照操作')",
+                "beginGroup(content, '最低记录级别')", "beginGroup(content, '日志筛选')"):
+        if dup in sub:
+            problems.append("二级页仍使用与页面标题同名的分组标题: " + dup)
+    for keep in ("beginGroup(content, '备份快照')", "beginGroup(content, '日志结果')"):
+        if keep not in sub:
+            problems.append("独立分区标题缺失: " + keep)
+    for obsolete in ("端口范围 1024–65535", "Obsidian 在前台可见时按该间隔自动备份；退后台或锁屏时停止。",
+                     "级别顺序：trace < debug < info < warn < error < fatal。",
+                     "恢复前会自动生成 pre-restore 快照；本地新改动会另存冲突副本，不会自动合并。",
+                     " · 开启的项不备份", "开启的项不备份"):
+        if obsolete == "开启的项不备份" and "开启的项不备份。" in sub:
+            continue
+        if obsolete in sub:
+            problems.append("二级页仍有重复说明/底部状态: " + obsolete)
+    if not all(x in sub for x in ("self.settingRow('端口号', '1024–65535，冲突自动顺延。'",
+                                  "self.settingRow('常用端口', ''", "self.settingRow('最低级别', ''")):
+        problems.append("二级页精简行标题/说明缺失")
+    for desc in ("'1024–65535'", "'选择监听的 IPv4 地址'", "'MCP 读写删权限'", "'WebDAV 地址与账号'",
+                 "'自动备份周期'", "'不参与备份的路径'", "'查看与恢复备份'", "'日志落盘最低级别'", "'筛选、查看与导出'"):
+        if desc not in primary:
+            problems.append("一级入口 description 未精简: " + desc)
     for bad in ("panelState.subpage", "ps.subpage", "renderSubpageHeader", "openPrimary", "backToPrimary",
                 "installBackIntercept", "notifyListeners", "eg-subpage-", "setting-page-back-button"):
         if bad in js:
@@ -1310,7 +1339,7 @@ def check_native_settings_dom(root: str) -> None:
     for req in ("el('div', 'setting-group')", "el('div', 'setting-item setting-item-heading')",
                 "el('div', 'setting-item-name', title)", "el('div', 'setting-items')",
                 "group._items = items", "if (isToggle) row.classList.add('mod-toggle')",
-                "if (isButtons) row.classList.add('mod-action')", "if (isStepper) row.classList.add('mod-stepper')",
+                "if (isButtons) row.classList.add('mod-action')",
                 "'setting-item mod-navigable tappable'",
                 "'setting-item-value'", "'setting-item-chevron'", "egIcon('chevron-right', 18)",
                 "M9 18l6-6-6-6", "viewBox", "createElementNS",
@@ -1339,8 +1368,17 @@ def check_native_settings_dom(root: str) -> None:
                 ".eg-panel .setting-page-titlebar", "display: inline-flex !important; align-items: center; justify-content: center; color", "chevron-left"):
         if bad in js:
             problems.append("存在手写二级页标题栏/返回/CSS 覆盖残留: " + bad)
-    if "self.settingRow(isLoop ? '127.0.0.1 · 本机回环' : ip," not in sub:
-        problems.append("监听网卡列表未使用原生 setting-item mod-toggle 行")
+    if "row.classList.add('mod-stepper')" in js or "sRow.classList.contains('mod-stepper')" in js:
+        problems.append("自定义 stepper 行仍添加 mod-stepper（手机会挤压控件导致溢出）")
+    if ".is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar { display: none !important; }" not in js:
+        problems.append("缺少手机端隐藏重复原生 page titlebar 的 CSS")
+    if ".is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar + .setting-page-content { padding-top: 8px !important; }" not in js or \
+       ".setting-page.eg-panel > .setting-page-content > .setting-group:first-child { margin-top: 0; }" not in js:
+        problems.append("缺少二级页顶部间距收敛 CSS")
+    if "gap: 5px !important" not in js or "padding: 4px 9px !important" not in js:
+        problems.append("chips 未使用紧凑 padding 4px 9px / gap 5px")
+    if "ipBox.appendChild(self.settingRow(ip, meta || 'IPv4 网卡'," not in sub:
+        problems.append("监听网卡列表未使用精简后的原生 setting-item mod-toggle 行")
     if "if (isToggle) row.classList.add('mod-toggle');" not in js or "row.classList.add('mod-toggle')" not in js:
         problems.append("开关行未添加原生 mod-toggle 类")
     if "addActionRow(mcpGroup" not in primary or "addActionRow(davGroup" not in primary:

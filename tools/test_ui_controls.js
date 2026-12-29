@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* EGObsidian v0.3.5 交互控件 / 原生 SettingPage 二级导航 / 滚动保持静态 + DOM 单测（无外部依赖）：
+/* EGObsidian v0.3.6 交互控件 / 原生 SettingPage 二级导航 / 滚动保持静态 + DOM 单测（无外部依赖）：
  * - 校验 UI 交互化关键实现存在、旧输入框/下拉/三模式文案已清理；
  * - 提取真实 chips / stepper 函数，用最小 DOM stub 验证选中态与数值边界；
  * - 提取真实 parseExcludesState / composeExcludes / isValidBindIpv4 验证排除项预设与旧规则保留；
@@ -23,10 +23,10 @@ function check(name, cond, detail) {
 const requiredTokens = [
   'eg-chips', 'eg-chip', 'is-selected', 'eg-stepper', 'eg-stepper-value', 'eg-step-btn',
   'passwordField', 'eg-password-wrap', 'eg-eye-btn',
-  '监听网卡', '刷新网卡', '全选', '清空', 'EGM 0.7.0 只监听勾选的具体 IPv4；127.0.0.1 与其它网卡同为普通可选项', '127.0.0.1 · 本机回环',
+  '监听网卡', '刷新网卡', '全选', '清空', '勾选要监听的 IPv4；127.0.0.1 为普通项，至少保留一个。', '本机回环',
   '常用端口', '确认重置', '开启的项不备份', '保留的自定义规则',
   'parseExcludesState', 'composeExcludes', 'EXCLUDE_PRESETS',
-  '最低记录级别', '日志级别筛选', 'target 列表', '每页条数', '排序', '最新优先', '最早优先',
+  '最低记录级别', '最低级别', '日志级别筛选', 'target 列表', '每页条数', '排序', '最新优先', '最早优先',
   '30 秒', '1 小时', '自定义 target 前缀', '关键字',
   'setting-group', 'setting-item-heading', 'setting-items', 'mod-toggle', 'mod-navigable', 'tappable',
   'setting-item-value', 'setting-item-chevron', 'viewBox', 'M9 18l6-6-6-6',
@@ -55,7 +55,12 @@ const forbiddenTokens = [
   'renderSubpageHeader', 'openPrimary', 'backToPrimary', 'scrollPanelToTop',
   'panelState.subpage', 'ps.subpage', 'primaryScroll', '_forceScrollTop', '_scrollRestoreOverride',
   'setting-page-back-button', 'clickable-icon', "aria-label': '返回上一级'", 'chevron-left', 'M15 18l-6-6 6-6',
-  '.eg-panel .setting-page-titlebar'
+  '.eg-panel .setting-page-titlebar',
+  // v0.3.6: 去重二级页标题/说明，禁止旧冗余文案与自定义行 mod-stepper
+  "row.classList.add('mod-stepper')", '端口范围 1024–65535', '筛选条件用 chips 点选',
+  '点选快速切换；可继续用上方步进微调。', '点选间隔；下限 20 秒。',
+  '级别顺序：trace < debug < info < warn < error < fatal。',
+  '恢复前会自动生成 pre-restore 快照；本地新改动会另存冲突副本，不会自动合并。'
 ];
 for (const token of forbiddenTokens) check('no_' + token, !src.includes(token));
 check('no_0_0_0_0', !src.includes('0.0.0.0'));
@@ -64,13 +69,14 @@ check('no_0_0_0_0', !src.includes('0.0.0.0'));
 // EGM 0.7.0：127.0.0.1 只是普通可选项，归一化不再强制补回环；仅空列表回退。
 check('normalize_no_forced_loopback', src.includes("if (!clean.length) clean.push('127.0.0.1');") &&
   !src.includes("if (clean.indexOf('127.0.0.1') < 0) clean.unshift('127.0.0.1');"));
-check('listener_unified_no_locked_row', src.includes("isLoop ? '127.0.0.1 · 本机回环' : ip") &&
-  src.includes("self.settingRow(isLoop ? '127.0.0.1 · 本机回环' : ip, meta || '具体 IPv4 网卡'") &&
-  !src.includes("固定本机回环") && !src.includes("本机回环（已锁定）"));
+check('listener_unified_no_locked_row', src.includes("var meta = isLoop ? '本机回环'") &&
+  src.includes("ipBox.appendChild(self.settingRow(ip, meta || 'IPv4 网卡'") &&
+  !src.includes("固定本机回环") && !src.includes("本机回环（已锁定）") &&
+  !src.includes("127.0.0.1 · 本机回环"));
 check('listener_actions_select_clear_refresh', src.includes("self.button('全选'") && src.includes("self.button('清空'") &&
   src.includes("self.button('刷新网卡'"));
 check('listener_clear_falls_back_loopback', /self\.button\('清空'[\s\S]*?save\(\{ mcp: \{ bindAddresses: \['127\.0\.0\.1'\] \} \}\)/.test(src));
-check('listener_offline_selected_shown', src.includes('当前离线，保留已选；上线前不会监听'));
+check('listener_offline_selected_shown', src.includes('当前离线，保留已选'));
 check('listener_toggle_last_falls_back', src.includes("if (!cur.length) cur = ['127.0.0.1'];"));
 
 // --- v0.3.1 滚动保持静态检查 ---
@@ -153,8 +159,11 @@ check('native_actions_and_status_in_cards', src.includes('self.settingRow(title,
   src.includes("el('div', 'eg-button-row')") && src.includes('addActionRow(mcpGroup') &&
   src.includes('addActionRow(davGroup') && src.includes('addStatus(mcpGroup') && src.includes('addStatus(davGroup'));
 check('native_titlebar_not_overridden', !src.includes('.eg-panel .setting-page-titlebar') &&
-  !src.includes('setting-page-back-button') && !src.includes('.setting-page-titlebar {') &&
-  !src.includes('.setting-page-title {'));
+  !src.includes('setting-page-back-button') && !src.includes('.setting-page-title {') &&
+  !src.includes('display: inline-flex !important; align-items: center; justify-content: center; color'));
+check('phone_hides_duplicate_titlebar', src.includes("'.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar { display: none !important; }'") &&
+  src.includes("'.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar + .setting-page-content { padding-top: 8px !important; }'") &&
+  src.includes("'.setting-page.eg-panel > .setting-page-content > .setting-group:first-child { margin-top: 0; }'"));
 check('primary_has_no_long_lists', primaryBlock.length > 0 &&
   !primaryBlock.includes('self.stepper(') && !primaryBlock.includes('self.chips(') &&
   !primaryBlock.includes('EXCLUDE_PRESETS') && !primaryBlock.includes('passwordField(') &&
@@ -175,6 +184,24 @@ check('subpage_keys_all_mapped', ["'mcp.port'", "'mcp.network'", "'mcp.tools'", 
   .every(k => rpBlockAll.includes(k)));
 check('subpage_content_uses_page_container', subpageBlock.includes('var content = container;') &&
   !subpageBlock.includes('renderSubpageHeader'));
+// --- v0.3.6 去重二级页标题/说明 / 一级 desc 精简 ---
+check('subpage_no_duplicate_group_titles', (subpageBlock.match(/beginGroup\(content, ''\)/g) || []).length >= 9 &&
+  ['端口','监听网卡','工具权限','连接配置','备份间隔','排除项（开启的项不备份）','快照操作','最低记录级别','日志筛选']
+    .every(t => !subpageBlock.includes("beginGroup(content, '" + t + "')")) &&
+  subpageBlock.includes("beginGroup(content, '备份快照')") && subpageBlock.includes("beginGroup(content, '日志结果')"));
+check('primary_desc_concise', ["self.subpageEntry('端口',", "self.subpageEntry('监听网卡',", "self.subpageEntry('工具权限',",
+  "self.subpageEntry('连接配置',", "self.subpageEntry('备份间隔',", "self.subpageEntry('排除项',",
+  "self.subpageEntry('快照列表',", "self.subpageEntry('最低记录级别',", "self.subpageEntry('日志查询与导出',"]
+  .every(t => primaryBlock.includes(t)) &&
+  ["'1024–65535'", "'选择监听的 IPv4 地址'", "'MCP 读写删权限'", "'WebDAV 地址与账号'", "'自动备份周期'",
+   "'不参与备份的路径'", "'查看与恢复备份'", "'日志落盘最低级别'", "'筛选、查看与导出'"].every(t => primaryBlock.includes(t)));
+check('subpage_no_redundant_footers', !src.includes('端口范围 1024–65535') &&
+  !src.includes('Obsidian 在前台可见时按该间隔自动备份；退后台或锁屏时停止。') &&
+  !src.includes('级别顺序：trace < debug < info < warn < error < fatal。') &&
+  !src.includes('恢复前会自动生成 pre-restore 快照；本地新改动会另存冲突副本，不会自动合并。') &&
+  src.includes("self.settingRow('端口号', '1024–65535，冲突自动顺延。'") &&
+  src.includes("self.settingRow('最低级别', ''") &&
+  src.includes("preset.pattern + ' · ' + preset.desc"));
 
 // --- v0.3.1 紧凑横向 CSS 静态检查 ---
 const styleStart = src.indexOf("'.eg-chips {");
@@ -184,6 +211,8 @@ const styleBlockRaw = styleStart >= 0 && styleEnd > styleStart ? src.slice(style
 const styleBlock = styleBlockRaw.replace(/'\s*,\s*\n\s*'/g, '\n');
 check('css_chips_compact_start', /\.eg-chips \{[^}]*justify-content:\s*flex-start\s*!important/.test(styleBlock));
 check('css_chips_compact_wrap', /\.eg-chips \{[^}]*flex-wrap:\s*wrap\s*!important/.test(styleBlock));
+check('css_chips_tight_spacing', /\.eg-chips \{[^}]*gap:\s*5px\s*!important/.test(styleBlock) &&
+  /\.eg-chip[^{]*\{[^}]*padding:\s*4px 9px\s*!important/.test(styleBlock));
 check('css_chip_auto_width', /\.eg-chip[^{]*\{[^}]*width:\s*auto\s*!important/.test(styleBlock) &&
   /\.eg-chip[^{]*\{[^}]*flex:\s*0 0 auto\s*!important/.test(styleBlock));
 check('css_chip_no_full_width', !/\.eg-chip(?![a-zA-Z-])[^{]*\{[^}]*width:\s*100%/.test(styleBlock));
@@ -463,7 +492,7 @@ try {
   const tRow = rowUi.settingRow('启用', '说明', el('label', 'checkbox-container'));
   check('setting_row_toggle_mod', tRow.classList.contains('setting-item') && tRow.classList.contains('mod-toggle'));
   const sRow = rowUi.settingRow('端口', '说明', el('div', 'eg-stepper'));
-  check('setting_row_stepper_mod', sRow.classList.contains('mod-stepper') &&
+  check('setting_row_stepper_no_mod', !sRow.classList.contains('mod-stepper') &&
     sRow.children[1].classList.contains('eg-control-wide'));
   const aRow = rowUi.settingRow('操作', '说明', el('div', 'eg-button-row'));
   check('setting_row_action_mod', aRow.classList.contains('mod-action') &&

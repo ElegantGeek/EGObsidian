@@ -41,7 +41,7 @@
   }
   window.__EG_OBSIDIAN_INJECTED__ = true;
 
-  var VERSION = '0.3.5';
+  var VERSION = '0.3.6';
 
   /* ---------------------------------------------------------------------------
    * 0. 常量与默认配置
@@ -1882,12 +1882,13 @@
         '.eg-panel .setting-item-control { flex-wrap: wrap; min-width: 0; }',
         '/* 移动端 Obsidian 原生 .button 可能带 width:100%，chips / stepper 必须用 !important 压回紧凑横向布局。 */',
         '.eg-setting-row > .setting-item-control.eg-control-wide { flex: 1 1 240px; max-width: 100%; min-width: 0; }',
-        '.eg-chips { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; justify-content: flex-start !important; align-items: center !important; max-width: 100%; width: 100%; }',
+        '.eg-panel .setting-item-control.eg-control-wide { width: 100%; flex: 1 1 100%; max-width: 100%; min-width: 0; }',
+        '.eg-chips { display: flex !important; flex-wrap: wrap !important; gap: 5px !important; justify-content: flex-start !important; align-items: center !important; max-width: 100%; width: 100%; }',
         '.eg-chip, .eg-panel .button.eg-chip {',
         '  appearance: none; -webkit-appearance: none;',
         '  display: inline-flex !important; align-items: center !important; justify-content: center !important;',
         '  width: auto !important; min-width: 0 !important; max-width: none !important; flex: 0 0 auto !important;',
-        '  height: auto !important; min-height: 32px !important; padding: 5px 12px !important; margin: 0 !important;',
+        '  height: auto !important; min-height: 30px !important; padding: 4px 9px !important; margin: 0 !important;',
         '  background: var(--background-secondary); color: var(--text-normal);',
         '  border: 1px solid var(--background-modifier-border); border-radius: 999px;',
         '  font: inherit; font-size: var(--font-ui-small, inherit); line-height: 1.2; cursor: pointer;',
@@ -1897,9 +1898,12 @@
         '.eg-chip:active { transform: scale(0.97); }',
         '.eg-chip.is-selected, .eg-panel .button.eg-chip.is-selected { background: var(--interactive-accent) !important; color: var(--text-on-accent, #ffffff) !important; border-color: var(--interactive-accent) !important; font-weight: 600; }',
         '.eg-chip:focus-visible, .eg-step-btn:focus-visible, .eg-eye-btn:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }',
-        '.eg-stepper { display: flex !important; align-items: center !important; gap: 6px !important; flex-wrap: nowrap !important; justify-content: flex-start !important; width: 100%; max-width: 100%; }',
-        '.eg-stepper-value { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 68px; min-width: 68px; max-width: 84px; height: 36px; box-sizing: border-box; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 8px; white-space: nowrap; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); background: var(--background-secondary); color: var(--text-normal); }',
-        '.eg-stepper .eg-step-btn.button, .eg-step-btn { display: inline-flex !important; align-items: center !important; justify-content: center !important; width: auto !important; min-width: 40px !important; max-width: none !important; flex: 0 0 auto !important; height: 36px; min-height: 36px; padding: 4px 8px !important; margin: 0 !important; border-radius: var(--radius-s); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; white-space: nowrap; }',
+        '.eg-stepper { display: flex !important; align-items: center !important; gap: 5px !important; flex-wrap: nowrap !important; justify-content: flex-start !important; width: 100%; max-width: 100%; }',
+        '.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar { display: none !important; }',
+        '.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar + .setting-page-content { padding-top: 8px !important; }',
+        '.setting-page.eg-panel > .setting-page-content > .setting-group:first-child { margin-top: 0; }',
+        '.eg-stepper-value { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 64px; min-width: 64px; max-width: 76px; height: 36px; box-sizing: border-box; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 6px; white-space: nowrap; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); background: var(--background-secondary); color: var(--text-normal); }',
+        '.eg-stepper .eg-step-btn.button, .eg-step-btn { display: inline-flex !important; align-items: center !important; justify-content: center !important; width: auto !important; min-width: 36px !important; max-width: none !important; flex: 0 0 auto !important; height: 36px; min-height: 36px; padding: 4px 6px !important; margin: 0 !important; border-radius: var(--radius-s); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; white-space: nowrap; }',
         '.eg-step-btn:active { transform: scale(0.96); }',
         '.eg-password-wrap { display: flex; align-items: center; gap: 8px; width: 100%; }',
         '.eg-password-wrap .eg-input { flex: 1 1 auto; min-width: 0; }',
@@ -1975,7 +1979,7 @@
       var isStepper = !!(control && control.classList && control.classList.contains('eg-stepper'));
       if (isToggle) row.classList.add('mod-toggle');
       if (isButtons) row.classList.add('mod-action');
-      if (isStepper) row.classList.add('mod-stepper');
+      // 自定义 stepper 行不再加原生 mod-stepper（手机会保持横向 info+control 挤压控件）；保留 eg-control-wide 列布局。
       if (control && control.classList && (control.classList.contains('eg-chips') ||
           isStepper || control.classList.contains('eg-password-wrap') || isButtons)) {
         ctl.classList.add('eg-control-wide');
@@ -2700,19 +2704,19 @@
         var portValue = parseInt(s.mcp.port, 10);
         if (isNaN(portValue) || portValue < 1024 || portValue > 65535) portValue = 27125;
         mcpGroup.appendChild(self.subpageEntry('端口',
-          '1024–65535；用 − / + 步进（支持长按连点），端口冲突由原生侧顺延。',
+          '1024–65535',
           String(portValue), function () { self.openSubpage('mcp.port', '端口'); }));
 
         var selectedNow = selectedAddresses();
         mcpGroup.appendChild(self.subpageEntry('监听网卡',
-          '选择 EGM 0.7.0 监听的具体 IPv4 地址；127.0.0.1 为普通可选项。',
+          '选择监听的 IPv4 地址',
           '已选 ' + selectedNow.length + ' 个地址', function () { self.openSubpage('mcp.network', '监听网卡'); }));
 
         var toolOn = [!!s.mcp.toolRead, !!s.mcp.toolWrite, !!s.mcp.toolDelete];
         var toolsSummary = toolOn[0] && toolOn[1] && toolOn[2] ? '读/写/删 已开'
           : (toolOn[0] || toolOn[1] || toolOn[2] ? '读/写/删 部分开启' : '读/写/删 已关');
         mcpGroup.appendChild(self.subpageEntry('工具权限',
-          '控制 MCP 读 / 写 / 删除工具与写活动文件前先保存。',
+          'MCP 读写删权限',
           toolsSummary, function () { self.openSubpage('mcp.tools', '工具权限'); }));
 
         var mcpStatus = addStatus(mcpGroup, '');
@@ -2757,10 +2761,10 @@
           self.toggle(s.webdav.enabledAuto, function (v) { save({ webdav: { enabledAuto: v } }); })));
         var davConfigured = !!(s.webdav.url && String(s.webdav.url).trim());
         davGroup.appendChild(self.subpageEntry('连接配置',
-          '服务器地址、账号、密码（可显隐）与远端目录；配置后可测试连接。',
+          'WebDAV 地址与账号',
           davConfigured ? '已配置' : '未配置', function () { self.openSubpage('webdav.connection', '连接配置'); }));
         davGroup.appendChild(self.subpageEntry('备份间隔',
-          '点选自动备份间隔；下限 20 秒。',
+          '自动备份周期',
           intervalLabel(intervalValue), function () { self.openSubpage('webdav.interval', '备份间隔'); }));
 
         var excludeStatePrimary = parseExcludesState(s.webdav.excludes);
@@ -2770,11 +2774,11 @@
         }
         excludedCount += excludeStatePrimary.custom.length;
         davGroup.appendChild(self.subpageEntry('排除项',
-          '开启的项不参与备份；旧自定义规则默认折叠保留，不会静默丢失。',
+          '不参与备份的路径',
           '已排除 ' + excludedCount + ' 项', function () { self.openSubpage('webdav.excludes', '排除项'); }));
 
         var snapEntry = self.subpageEntry('快照列表',
-          '查看备份快照并恢复（恢复前自动生成 pre-restore 快照）。',
+          '查看与恢复备份',
           ps.snapshotCount != null ? ps.snapshotCount + ' 个快照 / 查看快照' : '查看快照',
           function () { self.openSubpage('webdav.snapshots', '快照列表'); });
         snapshotSummaryEl = snapEntry._summaryEl;
@@ -2812,10 +2816,10 @@
         logGroup.appendChild(self.settingRow('启用日志', '关闭后原生 EGLC 不再接收本模块日志。',
           self.toggle(s.logging.enabled, function (v) { save({ logging: { enabled: v, level: s.logging.level } }); })));
         logGroup.appendChild(self.subpageEntry('最低记录级别',
-          '低于该级别的日志不落盘。',
+          '日志落盘最低级别',
           String(s.logging.level || 'info'), function () { self.openSubpage('log.level', '最低记录级别'); }));
         var queryEntry = self.subpageEntry('日志查询与导出',
-          '按级别 / target / 每页 / 排序筛选，关键字搜索，导出 JSONL。',
+          '筛选、查看与导出',
           '共 ' + (lq.count || 0) + ' 条 / 最近查询', function () { self.openSubpage('log.query', '日志查询与导出'); });
         querySummaryEl = queryEntry._summaryEl;
         logGroup.appendChild(queryEntry);
@@ -2824,24 +2828,23 @@
       /* ======================= 二级页 ======================= */
       function renderMcpPortSubpage() {
         var content = container;
-        var group = beginGroup(content, '端口');
+        var group = beginGroup(content, '');
         var portValue = parseInt(s.mcp.port, 10);
         if (isNaN(portValue) || portValue < 1024 || portValue > 65535) portValue = 27125;
-        group.appendChild(self.settingRow('端口', '1024–65535；用 − / + 步进（支持长按连点），端口冲突由原生侧顺延。',
+        group.appendChild(self.settingRow('端口号', '1024–65535，冲突自动顺延。',
           self.stepper(portValue, { min: 1024, max: 65535, step: 1, largeStep: 100, 'default': 27125 }, function (nv) {
             save({ mcp: { port: nv } }, true);
           })));
         var commonPorts = [27125, 27126, 8765, 8080, 3000];
         var portOpts = commonPorts.map(function (p) { return { value: String(p), label: String(p) }; });
-        group.appendChild(self.settingRow('常用端口', '点选快速切换；可继续用上方步进微调。',
+        group.appendChild(self.settingRow('常用端口', '',
           self.chips(String(portValue), portOpts, function (v) { save({ mcp: { port: parseInt(v, 10) } }); }, { appendCurrent: true })));
-        addStatus(group, '端口范围 1024–65535；首选端口被占用时原生侧在邻近候选端口内自动顺延，并在 MCP 状态中显示实际端口。');
       }
 
       function renderMcpNetworkSubpage() {
         var content = container;
-        var group = beginGroup(content, '监听网卡');
-        addStatus(group, 'EGM 0.7.0 只监听勾选的具体 IPv4；127.0.0.1 与其它网卡同为普通可选项。未勾选的地址不会开放端口；至少保留一个地址（清空或全部离线时回退 127.0.0.1）。');
+        var group = beginGroup(content, '');
+        addStatus(group, '勾选要监听的 IPv4；127.0.0.1 为普通项，至少保留一个。');
         var ipBox = el('div', 'eg-toggle-grid');
         var refreshIps = function () {
           empty(ipBox);
@@ -2862,9 +2865,9 @@
             (function (it) {
               var ip = String(it.ip);
               var isLoop = ip === '127.0.0.1';
-              var meta = isLoop ? '本机回环 · 普通可选项（可勾选/取消）'
-                : [it.label || '', it.iface || ''].filter(Boolean).join(' · ');
-              ipBox.appendChild(self.settingRow(isLoop ? '127.0.0.1 · 本机回环' : ip, meta || '具体 IPv4 网卡',
+              var meta = isLoop ? '本机回环'
+                : [it.label || '', it.iface || ''].filter(function (x, i, arr) { return x && x !== ip && arr.indexOf(x) === i; }).join(' · ');
+              ipBox.appendChild(self.settingRow(ip, meta || 'IPv4 网卡',
                 self.toggle(selected.indexOf(ip) >= 0, function (v) { toggleIp(ip, v); })));
             })(items[ii]);
           }
@@ -2873,7 +2876,7 @@
             (function (ip) {
               if (onlineIps[ip]) return;
               offlineCount++;
-              ipBox.appendChild(self.settingRow(ip, '当前离线，保留已选；上线前不会监听',
+              ipBox.appendChild(self.settingRow(ip, '当前离线，保留已选',
                 self.toggle(true, function (v) { toggleIp(ip, v); })));
             })(selected[si]);
           }
@@ -2905,12 +2908,12 @@
           refreshIps();
           self.scheduleScrollRestore(savedScroll);
         }));
-        group.appendChild(self.settingRow('监听操作', '全选 / 清空（回退 127.0.0.1）/ 刷新网卡。', netRow));
+        group.appendChild(self.settingRow('监听操作', '', netRow));
       }
 
       function renderMcpToolsSubpage() {
         var content = container;
-        var group = beginGroup(content, '工具权限');
+        var group = beginGroup(content, '');
         group.appendChild(self.settingRow('读工具', '允许 MCP 读取 vault 内容。',
           self.toggle(s.mcp.toolRead, function (v) { save({ mcp: { toolRead: v } }); })));
         group.appendChild(self.settingRow('写工具', '允许 MCP 新建 / 覆盖 / 追加笔记。',
@@ -2923,17 +2926,17 @@
 
       function renderWebdavConnectionSubpage() {
         var content = container;
-        var group = beginGroup(content, '连接配置');
-        group.appendChild(self.settingRow('服务器地址', 'https:// 开头；坚果云 / Nextcloud / 123 云盘 / 自建均可。',
+        var group = beginGroup(content, '');
+        group.appendChild(self.settingRow('服务器地址', 'https:// 开头',
           self.textInput(s.webdav.url, 'https://dav.example.com/dav/', function (v) { save({ webdav: { url: v } }); })));
-        group.appendChild(self.settingRow('账号', 'WebDAV 用户名 / 邮箱。',
+        group.appendChild(self.settingRow('账号', '',
           self.textInput(s.webdav.username, '', function (v) { save({ webdav: { username: v } }); })));
-        group.appendChild(self.settingRow('密码 / 应用密码', '仅存原生私有配置，不进入 vault 与备份。',
+        group.appendChild(self.settingRow('密码 / 应用密码', '仅存原生私有配置',
           self.passwordField(s.webdav.password, '', function (v) { save({ webdav: { password: v } }); })));
-        group.appendChild(self.settingRow('远端目录', '相对于服务器根路径的目录，逐级自动创建。',
+        group.appendChild(self.settingRow('远端目录', '',
           self.textInput(s.webdav.remoteDir, 'eg-obsidian', function (v) { save({ webdav: { remoteDir: v } }); })));
         var connStatus = addStatus(group, '');
-        addActionRow(group, '连接测试', '使用当前服务器地址与账号测试 WebDAV 连接。', [
+        addActionRow(group, '连接测试', '', [
           self.button('测试连接', function () {
             connStatus.textContent = '测试中…';
             Tools.webdav_test().then(function (r) {
@@ -2945,24 +2948,23 @@
 
       function renderWebdavIntervalSubpage() {
         var content = container;
-        var group = beginGroup(content, '备份间隔');
-        group.appendChild(self.settingRow('自动备份间隔', '点选间隔；下限 20 秒。',
+        var group = beginGroup(content, '');
+        group.appendChild(self.settingRow('自动备份间隔', '下限 20 秒',
           self.chips(String(intervalValue), intervalOpts, function (v) {
             var n = parseInt(v, 10);
             if (n >= 20) save({ webdav: { intervalSec: n } });
           }, { appendCurrent: true })));
-        addStatus(group, 'Obsidian 在前台可见时按该间隔自动备份；退后台或锁屏时停止。');
       }
 
       function renderWebdavExcludesSubpage() {
         var content = container;
-        var group = beginGroup(content, '排除项（开启的项不备份）');
-        addStatus(group, '开启开关的项不参与备份；关闭后该项会被备份。修改立即保存。');
+        var group = beginGroup(content, '');
+        addStatus(group, '开启的项不备份。');
         var excludeState = parseExcludesState(s.webdav.excludes);
         for (var ep = 0; ep < EXCLUDE_PRESETS.length; ep++) {
           (function (preset) {
             var checked = !!excludeState.selected[preset.pattern];
-            group.appendChild(self.settingRow(preset.name, preset.pattern + ' · ' + preset.desc + ' · 开启的项不备份',
+            group.appendChild(self.settingRow(preset.name, preset.pattern + ' · ' + preset.desc,
               self.toggle(checked, function (v) {
                 var cur = parseExcludesState(settings().webdav.excludes);
                 var sel = {};
@@ -2991,17 +2993,16 @@
             customBox.style.display = customBox.style.display === 'none' ? 'block' : 'none';
           });
           group.appendChild(self.settingRow('保留的自定义规则 ' + excludeState.custom.length + ' 条',
-            '旧 excludes 中不在预设内的规则；默认隐藏，不会静默丢失。', toggleCustomBtn));
+            '默认隐藏，不会丢失。', toggleCustomBtn));
           group.appendChild(customBox);
         }
       }
 
       function renderWebdavSnapshotsSubpage() {
         var content = container;
-        var infoGroup = beginGroup(content, '快照操作');
-        addStatus(infoGroup, '恢复前会自动生成 pre-restore 快照；本地新改动会另存冲突副本，不会自动合并。');
+        var infoGroup = beginGroup(content, '');
         var snapStatus = addStatus(infoGroup, '');
-        addActionRow(infoGroup, '刷新快照', '重新读取服务器与本地可用快照。', [
+        addActionRow(infoGroup, '刷新快照', '', [
           self.button('刷新快照列表', function () {
             snapStatus.textContent = '刷新中…';
             refreshSnapshots(snapList, function (m) { snapStatus.textContent = m; }).then(function () {
@@ -3016,27 +3017,25 @@
 
       function renderLogLevelSubpage() {
         var content = container;
-        var group = beginGroup(content, '最低记录级别');
-        group.appendChild(self.settingRow('最低记录级别', '低于该级别的日志不落盘。',
+        var group = beginGroup(content, '');
+        group.appendChild(self.settingRow('最低级别', '',
           self.chips(s.logging.level, LOG_LEVEL_NAMES.map(function (n) { return { value: n, label: n }; }),
             function (v) { save({ logging: { enabled: s.logging.enabled, level: v } }); }, { appendCurrent: true })));
-        addStatus(group, '级别顺序：trace < debug < info < warn < error < fatal。');
       }
 
       function renderLogQuerySubpage() {
         var content = container;
-        var group = beginGroup(content, '日志筛选');
-        addStatus(group, '筛选条件用 chips 点选（选中态高亮）；关键字保留输入。');
+        var group = beginGroup(content, '');
         var levelOpts = [{ value: '', label: '全部' }].concat(LOG_LEVEL_NAMES.map(function (n) { return { value: n, label: n }; }));
-        group.appendChild(self.settingRow('日志级别筛选', '只查看选中的日志级别；点选后自动重新查询。',
+        group.appendChild(self.settingRow('日志级别筛选', '',
           self.chips(lq.minLevel, levelOpts, function (v) { lq.minLevel = v; runLogQuery(false); }, { appendCurrent: true })));
 
         var customTargetInput = self.textInput(lq.targetCustom, '自定义 target 前缀，如 mcp.tool');
         customTargetInput.addEventListener('change', function () { lq.targetCustom = customTargetInput.value; });
-        var customTargetRow = self.settingRow('自定义 target 前缀', '仅在 target 选择「自定义」时生效。', customTargetInput);
+        var customTargetRow = self.settingRow('自定义 target 前缀', '', customTargetInput);
         customTargetRow.style.display = lq.targetPrefix === '__custom__' ? '' : 'none';
 
-        group.appendChild(self.settingRow('target 列表', '按模块 / 工具 target 前缀筛选；选「自定义」才展开前缀输入。',
+        group.appendChild(self.settingRow('target 列表', '',
           self.chips(lq.targetPrefix, [
             { value: '', label: '全部' },
             { value: 'mcp.tool', label: 'mcp.tool' },
@@ -3052,20 +3051,20 @@
           }, { appendCurrent: false })));
         group.appendChild(customTargetRow);
 
-        group.appendChild(self.settingRow('关键字', '保留文本搜索（必需）。',
+        group.appendChild(self.settingRow('关键字', '',
           self.textInput(lq.keyword, '搜索关键字', function (v) { lq.keyword = v; })));
-        group.appendChild(self.settingRow('每页条数', '查询结果分页大小。',
+        group.appendChild(self.settingRow('每页条数', '',
           self.chips(lq.limit, [
             { value: '50', label: '50 条' }, { value: '100', label: '100 条' }, { value: '200', label: '200 条' }
           ], function (v) { lq.limit = v; runLogQuery(false); }, { appendCurrent: true })));
-        group.appendChild(self.settingRow('排序', '时间顺序。',
+        group.appendChild(self.settingRow('排序', '',
           self.chips(lq.order, [
             { value: 'newest', label: '最新优先' }, { value: 'oldest', label: '最早优先' }
           ], function (v) { lq.order = v; runLogQuery(false); }, { appendCurrent: true })));
 
         moreBtn = self.button('加载更多', function () { runLogQuery(true); });
         exportNote = addStatus(group, '');
-        addActionRow(group, '日志操作', '查询当前筛选条件、加载更多或导出全部匹配日志。', [
+        addActionRow(group, '日志操作', '', [
           self.button('查询', function () { runLogQuery(false); }, true),
           moreBtn,
           self.button('导出 JSONL', function () { exportLogs(); })

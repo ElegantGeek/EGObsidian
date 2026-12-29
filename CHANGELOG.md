@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.3.6 (2026-12-29)
+
+**设置二级页去重 + stepper 溢出修复**：按 v0.3.5 真机「端口」页截图反馈精简视觉层级。版本 `0.3.6 / versionCode 13`，包名/签名/EGM 0.7.0/EGLC 0.17.0 不变，不引入 EGK。
+
+### 去重
+
+- 手机端隐藏我们原生 page 的重复 `.setting-page-titlebar`（`.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar { display: none !important; }`），只保留顶部原生返回标题；非手机/桌面保留原生 titlebar 返回按钮。配套 `setting-page-content` 顶部 8px 与首组 `margin-top: 0` 收敛间距。
+- 9 个二级页首组统一无标题卡片 `beginGroup(content, '')`，不再生成与页面标题同名的分组标题；仅 `日志结果`、`备份快照` 等真正独立分区保留标题。
+- 精简重复行标题/说明：端口行改「端口号」+ `1024–65535，冲突自动顺延。`，常用端口无 desc；监听网卡顶部单句「勾选要监听的 IPv4；127.0.0.1 为普通项，至少保留一个。」，`127.0.0.1` 行 meta 仅「本机回环」且网卡 label/iface 去重；排除项顶部仅「开启的项不备份。」、每项 desc 去掉重复后缀；连接配置/备份间隔/快照/日志级别/日志筛选删除重复说明与底部 `addStatus`，action 行去掉重复说明。
+- 一级 9 个二级入口 description 精简为一句话（`1024–65535`、`选择监听的 IPv4 地址`、`MCP 读写删权限`、`WebDAV 地址与账号`、`自动备份周期`、`不参与备份的路径`、`查看与恢复备份`、`日志落盘最低级别`、`筛选、查看与导出`），右侧 summary 保留。
+
+### stepper / chips
+
+- `settingRow` 不再给自定义 `eg-stepper` 行加原生 `mod-stepper`，避免手机端原生横向 info+control 挤压导致 `−100 −1 27125` 溢出；自定义宽控件行（`eg-control-wide`）在面板内 `width: 100%; flex: 1 1 100%`，info 在上、stepper 全宽在下。
+- `.eg-stepper` 保持单行不换行，步进按钮 `min-width: 36px`、值宽度 `64px`，5 个控件在 360dp 内容宽内完整显示；chips 收紧 `gap: 5px`、`padding: 4px 9px`、`min-height: 30px`。
+
+### 测试 / 产物
+
+- `tools/verify_v020.py`：升级 0.3.6/13；新增检查无 `row.classList.add('mod-stepper')`、手机隐藏重复 titlebar CSS、顶部间距收敛、chips 紧凑间距、9 个二级页无同名分组/重复 footer、一级 desc 精简；`tools/test_ui_controls.js` 同步更新；verify **PASS=23 WARN=1 FAIL=0 INFO=1**；迁移 15 项、toggle 28 项、UI 控件全 **ALL PASS**。
+- 产物：`dist/eg-obsidian-module-0.3.6.apk`，`0.3.6 (13)`，11,192,131 B，SHA-256 `f4613b55dad2ab782c99d639d8076b582f4f266e5c8d7e0026440defb44d0086`；`dist/verification-report.json` 同步 0.3.6。
+- 文档：README/RELEASE/AGENTS/BUILD/docs/UI_0.3_NOTES.md 同步；未在本轮操作手机。
+
+### 真机确认
+
+- v0.3.6 (13) 已由主代理安装到一加 13 / Android 16 / ColorOS 17（Obsidian 1.16.2 / `md.obsidian`），核对 versionName `0.3.6` / versionCode `13` / APK SHA-256 `f4613b55dad2ab782c99d639d8076b582f4f266e5c8d7e0026440defb44d0086` 一致，Obsidian 已打开一次；v0.3.6 去重标题、stepper 溢出与 chips 紧凑的真机截图视觉仍待用户确认。
+- GitHub 发布 `https://github.com/ElegantGeek/EGObsidian`，tag `v0.3.6`。
+
 ## 0.3.5 (2026-12-29)
 
 **改用 Obsidian 原生 SettingPage 二级页**：删除 v0.3.4 自造二级页标题栏、系统返回拦截与自定义 subpage 状态，直接复用 Obsidian 1.16.2 原生二级页机制，获得 1:1 原生页面切换/返回/滑动/系统返回体验。版本 `0.3.5 / versionCode 12`，包名/签名/EGM 0.7.0/EGLC 0.17.0 不变，不引入 EGK。
