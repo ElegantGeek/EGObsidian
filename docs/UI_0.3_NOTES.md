@@ -186,3 +186,22 @@
 - `verify_v020.py` 升级 0.3.6/13：新增检查无 `row.classList.add('mod-stepper')`、手机隐藏重复 titlebar CSS、顶部间距收敛、chips 紧凑间距、9 个二级页首组无标题且无同名分组、无重复底部说明、一级 desc 精简；`test_ui_controls.js` 同步新增断言。
 - 结果：verify **PASS=23 WARN=1 FAIL=0 INFO=1**；迁移 15 项、toggle 28 项、UI 控件全 **ALL PASS**。
 - 产物：`dist/eg-obsidian-module-0.3.6.apk`，11,192,131 B，SHA-256 `f4613b55dad2ab782c99d639d8076b582f4f266e5c8d7e0026440defb44d0086`，`0.3.6 (13)`；本轮未操作手机、未发布 GitHub（主代理安装确认后再按 egr 发布）。
+
+## 13. v0.3.7 撤销手机端隐藏原生 titlebar（修复顶部重叠）
+
+### 13.1 根因与修正
+
+- Obsidian 1.16.2 phone sidebar-layout 中 `.setting-page-titlebar` 本身就是顶部标题栏/占位（高度 `--modal-header-height` + sticky），并非重复标题；v0.3.6 截图中的灰字「端口」实际是被删除的页内 group heading。
+- 删除以下 CSS（及首组 `margin-top: 0` 规则），恢复原生 titlebar 显示/占位与 `setting-page-content` 默认起始位置，内容不再与顶部原生 `←`/`X` 重叠：
+  - `.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar { display: none !important; }`
+  - `.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar + .setting-page-content { padding-top: 8px !important; }`
+  - `.setting-page.eg-panel > .setting-page-content > .setting-group:first-child { margin-top: 0; }`
+- 保留 v0.3.6 去重、精简 desc、stepper 无 `mod-stepper` 单行完整、chips 紧凑、原生 `openPage`/`closePage` 页面栈/返回/滑动；不使用负 margin 或其他顶部间距覆盖。
+- 9 个二级页仍通过 `createSettingPage` 创建 `setting-page-titlebar` 占位并交由原生 `app.setting.openPage` 生成 `← 标题 X`，全部页面统一从原生 titlebar 下方开始。
+
+### 13.2 校验与产物
+
+- `tools/verify_v020.py` 升级 0.3.7/15：去掉隐藏 titlebar / 顶部间距收敛检查，新增 `setting-page-titlebar` 元素存在与禁止隐藏/覆盖相邻 content 间距检查；`tools/test_ui_controls.js` 用 `native_titlebar_preserved_not_hidden` 替换 `phone_hides_duplicate_titlebar`。
+- 结果：verify **PASS=23 WARN=1 FAIL=0 INFO=1**；迁移 15 项、toggle 28 项、UI 控件 232 项 **ALL PASS**。
+- 产物：`dist/eg-obsidian-module-0.3.7.apk`，11,175,747 B，SHA-256 `bb553a3b41913f9b83b4841bac158d9041607a5f5ad7174cdcce1bbb24069ae9`，`0.3.7 (15)`；本轮未操作手机、未发布（待主代理安装确认后再按 egr 发布）。
+

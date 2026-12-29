@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EGObsidian v0.3.6 主机侧只读综合静态校验脚本。
+"""EGObsidian v0.3.7 主机侧只读综合静态校验脚本。
 
 从项目根目录运行：
 
@@ -137,8 +137,8 @@ LIB_FILES = [
     "module/libs/libxposed-api-102.jar",
 ]
 
-EXPECTED_VERSION = "0.3.6"
-EXPECTED_VERSION_CODE = "13"
+EXPECTED_VERSION = "0.3.7"
+EXPECTED_VERSION_CODE = "15"
 BRAND_NAME = "EGObsidian"
 BANNED_BRAND = "EG " + "Obsidian"  # 禁止用户可见文案出现带空格品牌名
 APK_REL = f"dist/eg-obsidian-module-{EXPECTED_VERSION}.apk"
@@ -1370,11 +1370,17 @@ def check_native_settings_dom(root: str) -> None:
             problems.append("存在手写二级页标题栏/返回/CSS 覆盖残留: " + bad)
     if "row.classList.add('mod-stepper')" in js or "sRow.classList.contains('mod-stepper')" in js:
         problems.append("自定义 stepper 行仍添加 mod-stepper（手机会挤压控件导致溢出）")
-    if ".is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar { display: none !important; }" not in js:
-        problems.append("缺少手机端隐藏重复原生 page titlebar 的 CSS")
-    if ".is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar + .setting-page-content { padding-top: 8px !important; }" not in js or \
-       ".setting-page.eg-panel > .setting-page-content > .setting-group:first-child { margin-top: 0; }" not in js:
-        problems.append("缺少二级页顶部间距收敛 CSS")
+    if "var titlebarEl = el('div', 'setting-page-titlebar')" not in js or "rootEl.appendChild(titlebarEl);" not in js:
+        problems.append("二级页缺少原生 setting-page-titlebar 占位元素")
+    for hidden_rule in (".is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar { display: none !important; }",
+                        ".is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar + .setting-page-content { padding-top: 8px !important; }",
+                        ".setting-page.eg-panel > .setting-page-content > .setting-group:first-child { margin-top: 0; }"):
+        if hidden_rule in js:
+            problems.append("仍存在隐藏/覆盖原生 titlebar 或顶部间距 CSS: " + hidden_rule)
+    import re as _re
+    if _re.search(r"\.setting-page-titlebar[^'}]*\{[^}]*display:\s*none", js, _re.I) or \
+       _re.search(r"\.setting-page-titlebar\s*\+\s*\.setting-page-content", js):
+        problems.append("存在隐藏原生 setting-page-titlebar 或覆盖其相邻 content 间距的 CSS，会导致内容与顶部返回按钮重叠")
     if "gap: 5px !important" not in js or "padding: 4px 9px !important" not in js:
         problems.append("chips 未使用紧凑 padding 4px 9px / gap 5px")
     if "ipBox.appendChild(self.settingRow(ip, meta || 'IPv4 网卡'," not in sub:

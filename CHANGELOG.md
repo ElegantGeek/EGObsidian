@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.7 (2026-12-29)
+
+**撤销手机端隐藏原生 titlebar 的 CSS，修复内容与顶部返回按钮重叠**：按 v0.3.6 真机「端口」页截图反馈，去冗余地保留，但页面内容顶到屏幕最上方与原生悬浮 `←`/`X` 重叠。版本 `0.3.7 / versionCode 15`（按用户指定使用 15，不使用 14），包名/签名/EGM 0.7.0/EGLC 0.17.0 不变，不引入 EGK。
+
+### 根因与修复
+
+- Obsidian 1.16.2 phone sidebar-layout 中 `.setting-page-titlebar` 就是顶部原生标题栏/占位（高度 `--modal-header-height` + sticky）；v0.3.6 用 `.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar { display: none !important; }` 将其隐藏，同时给相邻 `.setting-page-content` 写 `padding-top: 8px !important` 并把首组 `margin-top` 归零，导致内容钻到原生悬浮 `←`/`X` 下方。
+- 修正：删除上述两条 CSS 及首组 `margin-top: 0` 规则，让原生 `.setting-page-titlebar` 正常显示/占位；顶部唯一标题由原生 titlebar 提供（`← 端口 X` 与原生一致），内容从原生 `setting-page-content` 默认位置开始，不再与顶部按钮重叠。
+- 说明：v0.3.6 截图里的页内灰字「端口」实际是被删除的同名 group heading，不是 titlebar；原生 titlebar 本身无需隐藏。
+- 保留 v0.3.6 其他改动：9 个二级页首组无标题、无同名分组/重复行说明/底部重复状态，一级 9 个入口 desc 精简；`settingRow` 不加 `mod-stepper`、stepper 单行完整、chips 紧凑一行；原生 `openPage`/`closePage` 页面栈、返回与滑动不变。
+
+### 测试 / 产物
+
+- `tools/verify_v020.py`：升级 0.3.7/15；去掉“手机隐藏重复 titlebar / 顶部间距收敛”断言，改为要求存在原生 `setting-page-titlebar` 占位元素且不得出现隐藏 titlebar 或覆盖相邻 content 间距的 CSS。
+- `tools/test_ui_controls.js`：`phone_hides_duplicate_titlebar` 替换为 `native_titlebar_preserved_not_hidden`，检查 titlebar 元素创建/挂载与无隐藏/相邻间距覆盖/负 margin；全部 232 项继续通过。
+- 结果：verify **PASS=23 WARN=1 FAIL=0 INFO=1**；迁移 15 项、toggle 28 项、UI 控件全 **ALL PASS**。
+- 产物：`dist/eg-obsidian-module-0.3.7.apk`，`0.3.7 (15)`，11,175,747 B，SHA-256 `bb553a3b41913f9b83b4841bac158d9041607a5f5ad7174cdcce1bbb24069ae9`；`dist/verification-report.json` 同步 0.3.7；README/AGENTS/BUILD/docs/UI_0.3_NOTES.md 同步。
+- 本轮只构建与主机侧验证，未操作手机；由主代理安装确认后再按 egr 发布 v0.3.7（v0.3.5/v0.3.6 历史目录与 Release 保留不动）。
+  - 真机确认：v0.3.7 (15) 已由主代理安装到一加 13 / Android 16 / ColorOS 17（Obsidian 1.16.2 / `md.obsidian`），连接端口变为 25601，安装成功并启动 Obsidian 一次；核对手机内 APK SHA-256 `bb553a3b41913f9b83b4841bac158d9041607a5f5ad7174cdcce1bbb24069ae9` 与本地一致；原生 titlebar 留白/不重叠的真机截图仍待用户确认。
+
 ## 0.3.6 (2026-12-29)
 
 **设置二级页去重 + stepper 溢出修复**：按 v0.3.5 真机「端口」页截图反馈精简视觉层级。版本 `0.3.6 / versionCode 13`，包名/签名/EGM 0.7.0/EGLC 0.17.0 不变，不引入 EGK。

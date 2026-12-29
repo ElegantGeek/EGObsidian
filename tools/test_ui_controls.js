@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* EGObsidian v0.3.6 交互控件 / 原生 SettingPage 二级导航 / 滚动保持静态 + DOM 单测（无外部依赖）：
+/* EGObsidian v0.3.7 交互控件 / 原生 SettingPage 二级导航 / 滚动保持静态 + DOM 单测（无外部依赖）：
  * - 校验 UI 交互化关键实现存在、旧输入框/下拉/三模式文案已清理；
  * - 提取真实 chips / stepper 函数，用最小 DOM stub 验证选中态与数值边界；
  * - 提取真实 parseExcludesState / composeExcludes / isValidBindIpv4 验证排除项预设与旧规则保留；
@@ -161,9 +161,14 @@ check('native_actions_and_status_in_cards', src.includes('self.settingRow(title,
 check('native_titlebar_not_overridden', !src.includes('.eg-panel .setting-page-titlebar') &&
   !src.includes('setting-page-back-button') && !src.includes('.setting-page-title {') &&
   !src.includes('display: inline-flex !important; align-items: center; justify-content: center; color'));
-check('phone_hides_duplicate_titlebar', src.includes("'.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar { display: none !important; }'") &&
-  src.includes("'.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar + .setting-page-content { padding-top: 8px !important; }'") &&
-  src.includes("'.setting-page.eg-panel > .setting-page-content > .setting-group:first-child { margin-top: 0; }'"));
+check('native_titlebar_preserved_not_hidden', src.includes("var titlebarEl = el('div', 'setting-page-titlebar')") &&
+  src.includes('rootEl.appendChild(titlebarEl);') &&
+  !src.includes("'.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar { display: none !important; }'") &&
+  !src.includes("'.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar + .setting-page-content { padding-top: 8px !important; }'") &&
+  !src.includes("'.setting-page.eg-panel > .setting-page-content > .setting-group:first-child { margin-top: 0; }'") &&
+  !/\.setting-page-titlebar[^'}]*\{[^}]*display:\s*none/i.test(src) &&
+  !/\.setting-page-titlebar\s*\+\s*\.setting-page-content/.test(src) &&
+  !/titlebar[^'}]*\{[^}]*margin-top:\s*-/.test(src));
 check('primary_has_no_long_lists', primaryBlock.length > 0 &&
   !primaryBlock.includes('self.stepper(') && !primaryBlock.includes('self.chips(') &&
   !primaryBlock.includes('EXCLUDE_PRESETS') && !primaryBlock.includes('passwordField(') &&

@@ -41,7 +41,7 @@
   }
   window.__EG_OBSIDIAN_INJECTED__ = true;
 
-  var VERSION = '0.3.6';
+  var VERSION = '0.3.7';
 
   /* ---------------------------------------------------------------------------
    * 0. 常量与默认配置
@@ -1899,9 +1899,6 @@
         '.eg-chip.is-selected, .eg-panel .button.eg-chip.is-selected { background: var(--interactive-accent) !important; color: var(--text-on-accent, #ffffff) !important; border-color: var(--interactive-accent) !important; font-weight: 600; }',
         '.eg-chip:focus-visible, .eg-step-btn:focus-visible, .eg-eye-btn:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }',
         '.eg-stepper { display: flex !important; align-items: center !important; gap: 5px !important; flex-wrap: nowrap !important; justify-content: flex-start !important; width: 100%; max-width: 100%; }',
-        '.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar { display: none !important; }',
-        '.is-phone .modal.mod-settings .setting-page.eg-panel > .setting-page-titlebar + .setting-page-content { padding-top: 8px !important; }',
-        '.setting-page.eg-panel > .setting-page-content > .setting-group:first-child { margin-top: 0; }',
         '.eg-stepper-value { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 64px; min-width: 64px; max-width: 76px; height: 36px; box-sizing: border-box; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 6px; white-space: nowrap; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); background: var(--background-secondary); color: var(--text-normal); }',
         '.eg-stepper .eg-step-btn.button, .eg-step-btn { display: inline-flex !important; align-items: center !important; justify-content: center !important; width: auto !important; min-width: 36px !important; max-width: none !important; flex: 0 0 auto !important; height: 36px; min-height: 36px; padding: 4px 6px !important; margin: 0 !important; border-radius: var(--radius-s); cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; white-space: nowrap; }',
         '.eg-step-btn:active { transform: scale(0.96); }',
