@@ -19,6 +19,7 @@
 - 产物：`dist/eg-obsidian-module-0.3.7.apk`，`0.3.7 (15)`，11,175,747 B，SHA-256 `bb553a3b41913f9b83b4841bac158d9041607a5f5ad7174cdcce1bbb24069ae9`；`dist/verification-report.json` 同步 0.3.7；README/AGENTS/BUILD/docs/UI_0.3_NOTES.md 同步。
 - 本轮只构建与主机侧验证，未操作手机；由主代理安装确认后再按 egr 发布 v0.3.7（v0.3.5/v0.3.6 历史目录与 Release 保留不动）。
   - 真机确认：v0.3.7 (15) 已由主代理安装到一加 13 / Android 16 / ColorOS 17（Obsidian 1.16.2 / `md.obsidian`），连接端口变为 25601，安装成功并启动 Obsidian 一次；核对手机内 APK SHA-256 `bb553a3b41913f9b83b4841bac158d9041607a5f5ad7174cdcce1bbb24069ae9` 与本地一致；原生 titlebar 留白/不重叠的真机截图仍待用户确认。
+  - GitHub Release `https://github.com/ElegantGeek/EGObsidian/releases/tag/v0.3.7`（tag `v0.3.7`，4 个资产，Latest）；v0.3.5 / v0.3.6 历史 Release 与版本目录保留不动。
 
 ## 0.3.6 (2026-12-29)
 
