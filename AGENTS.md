@@ -33,7 +33,11 @@
   - v0.3.0：按 `egm` V2.0.0 / SDK 0.6.0 升级：替换 旧 0.6 AAR（官方 SHA-256 校验），`EgmService` 改用 `EgmServer.Builder.bindAddresses` + `EgmNetworks` + `EgmClientPrompt`，移除 `EgmNetworkMode`/`networkMode`/`selectedIps`/通配监听旧语义；`SettingsStore` schema 6 迁移（loopback/selected/all → 具体 IPv4 列表）；注入前端交互化（端口 stepper、监听网卡开关、WebDAV 间隔 chips、排除项预设开关+自定义规则折叠保留、日志 chips、密码显隐、Token 两步确认）；EGLC 保持 0.17.0（已是当前最新），未改 WebDAV 备份/恢复与官方远端三开关语义。
   - 已启用 skill 为 `eglc、egm、egr、egabout、eglink`；`egui` 未启用。本轮未操作手机、未提交/发布 GitHub。
 - 待验证 / 遗留：
-  - v0.3.5 已构建 `dist/eg-obsidian-module-0.3.5.apk`（`0.3.5 / 12`，11,192,131 B，SHA-256 `d737acea02c11ac3765bbb691505cce9065b7dc0bd2054748dfc583cc6020b08`），主机侧 verify（PASS=23/WARN=1/FAIL=0/INFO=1）、迁移（15 项）、toggle（28 项）、UI 控件（219 项）全通过；已完成对照原生 `Od/openPage/closePage/openTab/onHistoryBack/renderTab` 的 review；真机安装由主代理通过 eglink 完成，原生二级页视觉/滑动返回/系统返回/顶部返回、页面内保存保持滚动、监听网卡统一列表、EGM 0.7.0 地址绑定与网络漂移重绑、EGLC 落盘、MCP 21 工具、WebDAV 往返运行态尚未验证。
+  - v0.3.5 已完成 Review 清理与 GitHub 发布：发布仓库 `https://github.com/ElegantGeek/EGObsidian`（public，main），tag `v0.3.5`，Release `https://github.com/ElegantGeek/EGObsidian/releases/tag/v0.3.5`。
+  - 最终 APK：`dist/eg-obsidian-module-0.3.5.apk`（`0.3.5 / 12`，11,192,131 B，SHA-256 `d737acea02c11ac3765bbb691505cce9065b7dc0bd2054748dfc583cc6020b08`）；发布集 4 文件位于 `versions/0.3.5/`（Artifact / Source / CHANGELOG / SHA256SUMS），与 GitHub Release 资产一致。
+  - 清理：7 份内部过程文档移至仓库外 `EG-Obsidian-internal/`；签名 `egobsidian.jks`、`keystore.properties` 移至 `~/.egobsidian-signing/`（700/600），仓库与公开面无 keystore/私钥/本机绝对路径；`eglc-jni/vendor/eglc/` 内置 EGLC 0.17.0 SDK 源码，`libeglc_jni.so` 以路径重映射重建（594,912 B，SHA-256 `da298ab25b9aefd3681bdce124032a70dcf0e0d8ad9526c532e933fe974a86fc`，无 /home/user 字符串）；修复 generic_credential 误报（行为不变）；新增 AGPL-3.0 `LICENSE` 与完整 `.gitignore`。
+  - 验证：verify（PASS=23/WARN=1/FAIL=0/INFO=1）、迁移（15 项）、toggle（28 项）、UI 控件（219 项）全通过；已对照原生 `Od/openPage/closePage/openTab/onHistoryBack/renderTab` 完成 review；`egr check` 本地与远端 0 命中、`egr github audit` 公开面无敏感命中。
+  - 真机：v0.3.5 (12) 已在一加 13 / Android 16 / ColorOS 17（Obsidian 1.16.2）安装，用户确认设置页视觉与原生二级页/返回体验「效果完美」；仍未做完整端到端回归：页面内保存保持滚动、监听网卡统一列表与 EGM 0.7.0 网络漂移重绑、EGLC 真机落盘/导出、21 个 MCP 工具逐一调用、WebDAV 真实服务器往返加密备份/恢复（如实保留为未验证项）。
   - v0.3.4 已构建 `dist/eg-obsidian-module-0.3.4.apk`（`0.3.4 / 11`，11,192,131 B，SHA-256 `642959e70a1bdba65a4073b79448f2288e7b0c838d3600f495c410df1c98144c`），主机侧 verify（PASS=23/WARN=1/FAIL=0/INFO=1）、迁移（15 项）、toggle（28 项）、UI 控件（202 项）全通过；真机安装由主代理通过 eglink 完成，原生设置分组/导航行/标题栏视觉、系统返回键/手势优先关闭二级页、二级页内保存保持滚动、监听网卡统一列表、EGM 0.7.0 地址绑定与网络漂移重绑、EGLC 落盘、MCP 21 工具、WebDAV 往返运行态尚未验证。
   - v0.3.3 已构建 `dist/eg-obsidian-module-0.3.3.apk`（`0.3.3 / 10`，11,192,131 B，SHA-256 `1cd3ac67a6f61b76bb236a19894e7a1f8c244f41457f1d05d5cc940748a5143d`），主机侧 verify（PASS=21/WARN=1/FAIL=0）、迁移（15 项）、toggle（28 项）、UI 控件（158 项）全通过；真机安装由主代理通过 eglink 完成，二级入口/返回滚动恢复/监听网卡统一多选列表（全选/清空/刷新/127 回退）、EGM 0.7.0 地址绑定与网络漂移重绑、EGLC 落盘、MCP 21 工具、WebDAV 往返运行态尚未验证。
   - v0.3.2 已构建 `dist/eg-obsidian-module-0.3.2.apk`（`0.3.2 / 9`，11,175,747 B，SHA-256 `2ec01f89e8f4707360e3b601cc4bf1e6ceab66ca11a7ff0a9498590c59c64406`），主机侧 verify（PASS=20/WARN=1/FAIL=0）、迁移（15 项）、toggle（28 项）、UI 控件（118 项）全通过；真机安装由主代理通过 eglink 完成，EGLC 落盘、MCP 21 工具、WebDAV 往返与交互 UI 运行态尚未验证。
@@ -42,7 +46,7 @@
   - 首次真机覆盖安装需确认一级页只显示概览/摘要入口、进入二级页与返回恢复滚动正常、二级页内开关/stepper/chips 保存重渲染不跳回一级或顶部、旧配置 schema 5→6 迁移后 `bindAddresses` 符合预期、官方三开关原值保持、监听网卡统一多选列表（含 127.0.0.1 普通项/全选/清空/刷新）正常、EGM 0.7.0 IP 变化重绑正常、宿主日志无相关报错（未操作手机）。
   - v0.2.4 历史保活移除首次真机覆盖安装验证仍未执行（保留为遗留项）。
   - `eglink` 真机连接/安装链路本轮未继续执行；AGENTS.md 登记与 egabout 引用清单核对以本机 CLI 输出为准。
-  - GitHub 仓库/Release 未创建（等用户明确指示）。
+  - GitHub 仓库与 v0.3.5 Release 已发布：`https://github.com/ElegantGeek/EGObsidian/releases/tag/v0.3.5`（public、main、tag `v0.3.5`，4 个资产）。
 - 引用清单（关于页展示）：
   | 名称（项目 / 组件） | 一句说明（版本可写实际使用版本或最新版） |
   |---|---|
