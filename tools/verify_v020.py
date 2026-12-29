@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EGObsidian v0.3.7 主机侧只读综合静态校验脚本。
+"""EGObsidian v0.3.8 主机侧只读综合静态校验脚本。
 
 从项目根目录运行：
 
@@ -137,8 +137,8 @@ LIB_FILES = [
     "module/libs/libxposed-api-102.jar",
 ]
 
-EXPECTED_VERSION = "0.3.7"
-EXPECTED_VERSION_CODE = "15"
+EXPECTED_VERSION = "0.3.8"
+EXPECTED_VERSION_CODE = "16"
 BRAND_NAME = "EGObsidian"
 BANNED_BRAND = "EG " + "Obsidian"  # 禁止用户可见文案出现带空格品牌名
 APK_REL = f"dist/eg-obsidian-module-{EXPECTED_VERSION}.apk"
@@ -1451,11 +1451,290 @@ def check_native_page_lifecycle(root: str) -> None:
 
 
 # ---------------------------------------------------------------------------
+# v0.3.8 安全加固：WebView URL 白名单 / Session nonce / 禁止全局注入
+# ---------------------------------------------------------------------------
+
+def _security_read(root: str, rel: str) -> str:
+    p = os.path.join(root, rel)
+    return _read_text(p) if os.path.isfile(p) else ""
+
+
+def check_security_whitelist(root: str) -> None:
+    ev: List[str] = []
+    problems: List[str] = []
+    wb = _security_read(root, "module/src/io/github/elegantgeek/egobsidian/WebViewBridge.java")
+    mod = _security_read(root, "module/src/io/github/elegantgeek/egobsidian/EgObsidianModule.java")
+    if not wb or not mod:
+        record("webview_url_whitelist", "FAIL", "缺少 WebViewBridge.java 或 EgObsidianModule.java")
+        return
+    for req in ("static boolean isTrustedObsidianUrl(String url)",
+                "URI uri = new URI(s);",
+                '!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)',
+                '!"localhost".equals(uri.getHost())',
+                "if (uri.getRawUserInfo() != null) return false;"):
+        if req not in wb:
+            problems.append("缺少 URL 白名单约束: " + req)
+    # attach：URL 未知/不可信在挂接口和加入 ATTACHED 之前直接 return
+    a = wb.find("static void attach(final WebView webView)")
+    add = wb.find("webView.addJavascriptInterface(ObsidianJsInterface.INSTANCE", a)
+    check = wb.find("if (url == null || !isTrustedObsidianUrl(url)) return;", a)
+    attached = wb.find("ATTACHED.add(webView);", a)
+    if a < 0 or check < 0 or add < 0 or attached < 0 or not (check < attached < add):
+        problems.append("attach 未在 URL 已知且可信后才挂接口/加入候选（或顺序错误）")
+    # rememberUrl / getWebView / onJsResult 只在可信 WebView 更新 sWebViewRef/sLastGoodRef
+    r = wb.find("static void rememberUrl(WebView webView, String url)")
+    r_end = wb.find("private static String urlOf", r)
+    r_block = wb[r:r_end] if r >= 0 and r_end > r else ""
+    if "isTrustedObsidianUrl(url)" not in r_block or "sWebViewRef = new WeakReference" not in r_block:
+        problems.append("rememberUrl 未只在可信 URL 时更新 sWebViewRef")
+    gw = wb.find("static WebView getWebView()")
+    gw_end = wb.find("static List<WebView> getCandidates()", gw)
+    gw_block = wb[gw:gw_end] if gw >= 0 and gw_end > gw else ""
+    if "isTrustedObsidianUrl(urlOf(w))" not in gw_block:
+        problems.append("getWebView 回退未校验可信 URL")
+    cc = wb.find("private static void collectCandidatesOnMain")
+    cc_end = wb.find("static void onJsResult", cc)
+    cc_block = wb[cc:cc_end] if cc >= 0 and cc_end > cc else ""
+    if cc_block.count("isTrustedObsidianUrl(urlOf(") < 3:
+        problems.append("collectCandidatesOnMain 未对 lastGood/current/ATTACHED 全部做可信 URL 过滤")
+    if wb.count("isTrustedObsidianUrl(urlOf(fromWv))") < 2:
+        problems.append("onJsResult 未在可信 URL 时才更新 sLastGoodRef/sWebViewRef")
+    inv = wb.find("Runnable eval = new Runnable()")
+    inv_end = wb.find("if (Looper.myLooper() == Looper.getMainLooper())", inv)
+    inv_block = wb[inv:inv_end] if inv >= 0 and inv_end > inv else ""
+    if "if (!isTrustedObsidianUrl(urlOf(webView)))" not in inv_block or "webView.evaluateJavascript(script, null)" not in inv_block:
+        problems.append("invoke 的 evaluateJavascript 前缺少可信 URL 最后一道校验")
+    if inv_block.find("isTrustedObsidianUrl(urlOf(webView))") > inv_block.find("webView.evaluateJavascript(script, null)"):
+        problems.append("invoke 可信 URL 校验晚于 evaluateJavascript")
+    # EgObsidianModule onPageFinished / loadUrl / ensureScriptInjected
+    pf = mod.find("Object wv = chain.getArg(0);")
+    pf_end = mod.find("pLog(Log.INFO, TAG, \"hooked WebViewClient.onPageFinished\")", pf)
+    pf_block = mod[pf:pf_end] if pf >= 0 and pf_end > pf else ""
+    if "if (WebViewBridge.isTrustedObsidianUrl(u))" not in pf_block or "WebViewBridge.attach(w);" not in pf_block \
+            or "ensureScriptInjected(w, u);" not in pf_block or "WebViewBridge.detach(w);" not in pf_block:
+        problems.append("onPageFinished 未按可信 URL 分流 attach/注入，或未 detach 不可信候选")
+    if pf_block.find("isTrustedObsidianUrl(u)") > pf_block.find("WebViewBridge.attach(w)"):
+        problems.append("onPageFinished 在可信校验前 attach")
+    ens = mod.find("private void ensureScriptInjected")
+    ens_end = mod.find("/** 生命周期 hook", ens)
+    ens_block = mod[ens:ens_end] if ens >= 0 and ens_end > ens else ""
+    if "if (!WebViewBridge.isTrustedObsidianUrl(url)) return;" not in ens_block:
+        problems.append("ensureScriptInjected 未校验可信 URL")
+    if mod.count("evaluateJavascript(") != 1:
+        problems.append("EgObsidianModule 存在 ensureScriptInjected 以外的 evaluateJavascript 调用")
+    ld = mod.find("Method loadUrl = WebView.class.getDeclaredMethod")
+    ld_end = mod.find("pLog(Log.INFO, TAG, \"hooked WebView.loadUrl(String)\")", ld)
+    ld_block = mod[ld:ld_end] if ld >= 0 and ld_end > ld else ""
+    if "WebViewBridge.rememberUrl" not in ld_block or "WebViewBridge.attach" in ld_block or "ensureScriptInjected" in ld_block:
+        problems.append("loadUrl hook 应只记录 URL，不得在未知/外部 URL 时 attach 或注入")
+    if problems:
+        record("webview_url_whitelist", "FAIL", "WebView URL 白名单检查失败", problems)
+    else:
+        ev.extend([
+            "isTrustedObsidianUrl: URI scheme http/https + host 严格 localhost + 禁止 userinfo；拒绝 localhost.evil.com / IP / file / 其他 host",
+            "attach: url 未知或不可信直接 return，不加入 ATTACHED、不 addJavascriptInterface",
+            "getCandidates/getWebView/collectCandidatesOnMain/onJsResult: 仅保留可信 URL WebView；sWebViewRef/sLastGoodRef 仅可信更新",
+            "invoke: evaluateJavascript 前再次校验可信 URL",
+            "onPageFinished: 可信才 attach+ensureScriptInjected，不可信 detach；ensureScriptInjected 再校验可信 URL；loadUrl 仅记录 URL",
+        ])
+        record("webview_url_whitelist", "PASS", "主 WebView 仅 http(s)://localhost；外部 WebView/URL 不挂接口、不注入、不 evaluate", ev)
+
+
+def check_security_session_nonce(root: str) -> None:
+    ev: List[str] = []
+    problems: List[str] = []
+    java = _security_read(root, "module/src/io/github/elegantgeek/egobsidian/ObsidianJsInterface.java")
+    js = _security_read(root, "js/eg_obsidian_inject.js")
+    hs = _security_read(root, "module/src/io/github/elegantgeek/egobsidian/HeadScript.java")
+    wb = _security_read(root, "module/src/io/github/elegantgeek/egobsidian/WebViewBridge.java")
+    mod = _security_read(root, "module/src/io/github/elegantgeek/egobsidian/EgObsidianModule.java")
+    for req in ("new SecureRandom()", "new byte[32]", "Base64.getUrlEncoder().withoutPadding()",
+                "static String ensureSessionNonce()", "static boolean isAuthorizedSession(String session)",
+                "MessageDigest.isEqual(", "StandardCharsets.UTF_8", "volatile String sSessionNonce",
+                "UNAUTHORIZED: invalid session", "UNAUTHORIZED_JSON"):
+        if req not in java:
+            problems.append("缺少 session nonce 实现要素: " + req)
+    # 所有 @JavascriptInterface 方法首参必须是 String session，且入口先 guard
+    ann_re = re.compile(r"@JavascriptInterface\s+public\s+(String|void)\s+(\w+)\(([^\n)]*)\)\s*\{")
+    methods = list(ann_re.finditer(java))
+    if not methods:
+        problems.append("未解析到任何 @JavascriptInterface 方法")
+    names: List[str] = []
+    for idx, m in enumerate(methods):
+        ret, name, params = m.group(1), m.group(2), m.group(3)
+        names.append(name)
+        parts = [x.strip() for x in params.split(",") if x.strip()]
+        if not parts or parts[0] != "String session":
+            problems.append(f"@JavascriptInterface 方法 {name} 首参不是 String session: {params}")
+        start = m.end()
+        end = methods[idx + 1].start() if idx + 1 < len(methods) else len(java)
+        block = java[start:end]
+        guard_stmt = "if (!isAuthorizedSession(session)) return UNAUTHORIZED_JSON;" if ret == "String" else "if (!isAuthorizedSession(session)) return;"
+        gp = block.find(guard_stmt)
+        if gp < 0:
+            problems.append(f"@JavascriptInterface 方法 {name} 缺少入口 isAuthorizedSession 校验: {guard_stmt}")
+        else:
+            # isAuthorizedSession 校验必须位于方法入口（确保不是末尾死代码）
+            rest = block[gp + len(guard_stmt):].strip()
+            if not rest:
+                problems.append(f"@JavascriptInterface 方法 {name} isAuthorizedSession 校验后无实现")
+    expected_methods = {"getBridgeState", "saveSettings", "resetToken", "copyAuthorization", "copyAiConfig",
+                        "copyText", "log", "postResult", "getPanelEnv", "setMcpEnabled", "setMcpPort",
+                        "getNetworkCandidates", "logUi", "queryLogs", "exportLogs"}
+    missing_methods = sorted(expected_methods - set(names))
+    if missing_methods:
+        problems.append("缺少 @JavascriptInterface 方法: " + ",".join(missing_methods))
+    # 内部互调传同一 session
+    for call in ("return getBridgeState(session);", "return saveSettings(session, ", 'log(session, "info", msg);'):
+        if call not in java:
+            problems.append("内部互调未传递同一 session: " + call)
+    # JS 侧
+    for req in ("var SESSION_NONCE = String(window.__EG_OBSIDIAN_SESSION__ || '');",
+                "try { delete window.__EG_OBSIDIAN_SESSION__; } catch (e) {}",
+                "return !!(SESSION_NONCE && window.EGObsidianNative && typeof window.EGObsidianNative.getBridgeState === 'function');",
+                "if (!SESSION_NONCE) return null;",
+                "args.unshift(SESSION_NONCE);",
+                "bridge.call('getNetworkCandidates')"):
+        if req not in js:
+            problems.append("JS 缺少 session nonce/fail-closed 实现: " + req)
+    direct_calls = re.findall(r"(?:window\.)?EGObsidianNative\s*\.\s*\w+\s*\(", js)
+    if direct_calls:
+        problems.append("JS 仍直接裸调 EGObsidianNative 方法: " + ",".join(direct_calls[:5]))
+    if "window.EGObsidianNative.getNetworkCandidates" in js:
+        problems.append("legacyCandidateIps 仍直接调用 window.EGObsidianNative.getNetworkCandidates")
+    # HeadScript 必须来自 JS（含 SESSION_NONCE）且 native 注入先设 nonce
+    for req in ("__EG_OBSIDIAN_SESSION__", "SESSION_NONCE", "args.unshift(SESSION_NONCE)"):
+        if req not in hs:
+            problems.append("HeadScript 缺少 JS nonce 逻辑: " + req)
+    for req in ("window.__EG_OBSIDIAN_SESSION__='", "ObsidianJsInterface.ensureSessionNonce()",
+                "static String buildInjectionScript()", "private static String callScriptPrefix()"):
+        if req not in wb:
+            problems.append("WebViewBridge 注入未先设置 session nonce: " + req)
+    if "WebViewBridge.buildInjectionScript()" not in mod:
+        problems.append("EgObsidianModule ensureScriptInjected 未使用含 nonce 的注入脚本")
+    if "jsSession = JSONObject.quote(ObsidianJsInterface.ensureSessionNonce())" not in wb:
+        problems.append("WebViewBridge postResult 回包未携带 session nonce")
+    if problems:
+        record("js_session_nonce", "FAIL", "Session nonce 安全检查失败", problems)
+    else:
+        ev.append(f"@JavascriptInterface 方法 {len(methods)} 个，全部首参 String session 且入口 guard")
+        ev.append("nonce=SecureRandom 32 字节 Base64URL 无 padding，MessageDigest.isEqual 常量时间比较")
+        ev.append("JS: SESSION_NONCE 读后 delete；bridge.available 要求 nonce；bridge.call args.unshift(SESSION_NONCE)；无直接裸调；legacyCandidateIps 走 bridge.call")
+        ev.append("Native 注入: buildInjectionScript 先写 window.__EG_OBSIDIAN_SESSION__ 再执行 HeadScript；postResult 携带 nonce")
+        record("js_session_nonce", "PASS", "所有 JS 接口强制 session nonce（fail closed），JS 仅经 bridge.call 携带 nonce 调用", ev)
+
+
+def check_security_no_global_injection(root: str) -> None:
+    ev: List[str] = []
+    problems: List[str] = []
+    mod = _security_read(root, "module/src/io/github/elegantgeek/egobsidian/EgObsidianModule.java")
+    wb = _security_read(root, "module/src/io/github/elegantgeek/egobsidian/WebViewBridge.java")
+    ens = mod.find("private void ensureScriptInjected")
+    ens_end = mod.find("/** 生命周期 hook", ens)
+    ens_block = mod[ens:ens_end] if ens >= 0 and ens_end > ens else ""
+    if not ens_block or "if (!WebViewBridge.isTrustedObsidianUrl(url)) return;" not in ens_block:
+        problems.append("ensureScriptInjected 未对可信 URL 进行前置校验")
+    if mod.count("evaluateJavascript(") != 1 or "evaluateJavascript" not in ens_block:
+        problems.append("模块存在不受可信 URL 保护的 evaluateJavascript 注入点")
+    pf = mod.find("Object wv = chain.getArg(0);")
+    pf_end = mod.find("pLog(Log.INFO, TAG, \"hooked WebViewClient.onPageFinished\")", pf)
+    pf_block = mod[pf:pf_end] if pf >= 0 and pf_end > pf else ""
+    if "if (WebViewBridge.isTrustedObsidianUrl(u))" not in pf_block or "WebViewBridge.detach(w);" not in pf_block:
+        problems.append("onPageFinished 未阻断/移除不可信 URL 候选")
+    inv = wb.find("Runnable eval = new Runnable()")
+    inv_end = wb.find("if (Looper.myLooper() == Looper.getMainLooper())", inv)
+    inv_block = wb[inv:inv_end] if inv >= 0 and inv_end > inv else ""
+    if "if (!isTrustedObsidianUrl(urlOf(webView)))" not in inv_block:
+        problems.append("WebViewBridge.invoke 缺少可信 URL 检查")
+    if "webView.evaluateJavascript(" in wb and inv_block.find("isTrustedObsidianUrl(urlOf(webView))") > inv_block.find("webView.evaluateJavascript("):
+        problems.append("WebViewBridge.invoke 校验顺序错误")
+    if wb.count("evaluateJavascript(") != 1:
+        problems.append("WebViewBridge 存在额外 evaluateJavascript 调用点")
+    if "buildInjectionScript" not in wb or "ensureSessionNonce" not in wb:
+        problems.append("注入脚本构造未绑定 session nonce")
+    if problems:
+        record("no_global_injection", "FAIL", "非可信 URL 仍可能 evaluate HeadScript", problems)
+    else:
+        ev.append("ensureScriptInjected 先校验 isTrustedObsidianUrl 再 evaluate buildInjectionScript()")
+        ev.append("onPageFinished 可信才 attach+注入，不可信 detach；invoke 在 evaluateJavascript 前再验 URL")
+        ev.append("模块与桥各仅 1 处 evaluateJavascript 且均受可信 URL 保护")
+        record("no_global_injection", "PASS", "HeadScript 只注入可信 http(s)://localhost 主页面，不会全局 evaluate", ev)
+
+
+# ---------------------------------------------------------------------------
+# v0.3.8 egabout / 引用一致性 / 源码包卫生
+# ---------------------------------------------------------------------------
+
+def check_egabout(root: str) -> None:
+    exe = shutil.which("egabout")
+    if not exe:
+        record("egabout_check", "WARN", "未找到 egabout CLI，跳过引用清单/关于页三方核对")
+        return
+    rc, out, err = run([exe, "check", root], cwd=root, timeout=60)
+    lines = [x for x in (out or "").splitlines() if x.strip()]
+    tail = lines[-1] if lines else (err or "").strip()
+    if rc == 0 and any("check: PASS" in x for x in lines):
+        record("egabout_check", "PASS", "egabout check PASS（引用清单 / 依赖 / 关于页一致）",
+               [x for x in lines if x.startswith(("refs:", "deps:", "about_sources:", "check:"))])
+    else:
+        record("egabout_check", "FAIL", f"egabout check 失败 (exit {rc}): {tail}", lines[-8:])
+
+
+def check_references_consistency(root: str) -> None:
+    ev: List[str] = []
+    problems: List[str] = []
+    agents = _security_read(root, "AGENTS.md")
+    readme = _security_read(root, "README.md")
+    build = _security_read(root, "BUILD.md")
+    patch = _security_read(root, "lspatch/patch.sh")
+    gitignore = _security_read(root, ".gitignore")
+    for tok in ("eglc-core", "eglc-export", "eglc-query", "eglc-storage"):
+        if tok not in agents:
+            problems.append("AGENTS.md 引用清单缺少 EGLC 组件 token: " + tok)
+    if "EGLC 组件" not in agents:
+        problems.append("AGENTS.md 引用清单缺少 EGLC 组件行")
+    for tok in ("## 关于与致谢", "## 许可证", "AGPL-3.0-or-later", "LICENSE",
+                "EGLC", "EGM", "jni", "Kotlin", "libxposed API", "WebDAV 快照备份引擎", "Obsidian"):
+        if tok not in readme:
+            problems.append("README.md 关于/许可证区块缺少: " + tok)
+    if readme.count("## 关于与致谢") != 1 or readme.count("## 许可证") != 1:
+        problems.append("README.md 关于/许可证区块非幂等（重复或缺失）")
+    if "tools/finalize_readme.py" not in build or "egr render --write" not in build:
+        problems.append("BUILD.md 未写明 egr render --write 后运行 tools/finalize_readme.py")
+    if "tools/finalize_readme.py" not in agents or "egr render --write" not in agents:
+        problems.append("AGENTS.md 未写明 egr render --write 后运行 tools/finalize_readme.py")
+    if not os.path.isfile(os.path.join(root, "tools/finalize_readme.py")):
+        problems.append("缺少 tools/finalize_readme.py")
+    # lspatch jar 不入库/不入包
+    if os.path.exists(os.path.join(root, "lspatch/lspatch.jar")):
+        problems.append("工作区仍存在 lspatch/lspatch.jar（会被 egr bundle 打入 source tar）")
+    if "lspatch/lspatch.jar" not in gitignore:
+        problems.append(".gitignore 未保留 lspatch/lspatch.jar 忽略项")
+    if "LSPATCH_JAR=\"${LSPATCH_JAR:-$HOME/.egobsidian-tools/lspatch.jar}\"" not in patch:
+        problems.append("lspatch/patch.sh 未默认指向仓库外 $HOME/.egobsidian-tools/lspatch.jar")
+    if "$SCRIPT_DIR/lspatch.jar" in patch:
+        problems.append("lspatch/patch.sh 仍引用仓库内 lspatch.jar")
+    if "不自动下载" not in patch:
+        problems.append("lspatch/patch.sh 缺少缺失工具 jar 的只读提示（不自动下载）")
+    for doc_name, txt in (("BUILD.md", build), ("AGENTS.md", agents)):
+        if "lspatch.jar" not in txt or ("不入库" not in txt and "不入" not in txt):
+            problems.append(f"{doc_name} 未说明 LSPatch 工具 jar 可选且不入库")
+    if problems:
+        record("references_consistency", "FAIL", "AGENTS/README 引用一致性或 LSPatch 源码包卫生检查失败", problems)
+    else:
+        ev.append("AGENTS 引用清单含 EGLC 组件四 crate token + EGLC/EGM/jni/Kotlin/libxposed/WebDAV/Obsidian")
+        ev.append("README 关于与致谢/许可证区块幂等，含 AGPL-3.0-or-later 与 LICENSE 链接")
+        ev.append("BUILD/AGENTS 写明每次 egr render --write 后运行 tools/finalize_readme.py")
+        ev.append("lspatch/lspatch.jar 不在工作区（位于 ~/.egobsidian-tools），patch.sh 外部路径+清晰提示，.gitignore 保留忽略")
+        record("references_consistency", "PASS", "AGENTS/README 引用一致、finalize_readme 流程与 LSPatch 源码卫生检查通过", ev)
+
+
+# ---------------------------------------------------------------------------
 # 主流程
 # ---------------------------------------------------------------------------
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="EGObsidian v0.3.5 主机静态校验")
+    ap = argparse.ArgumentParser(description="EGObsidian v0.3.8 主机静态校验")
     ap.add_argument("--root", default=ROOT_DEFAULT)
     ap.add_argument("--json", action="store_true", help="只打印 JSON 摘要")
     args = ap.parse_args()
@@ -1484,6 +1763,11 @@ def main() -> int:
     check_schema_samples(root)
     check_key_constants(root)
     check_official_migration(root)
+    check_security_whitelist(root)
+    check_security_session_nonce(root)
+    check_security_no_global_injection(root)
+    check_egabout(root)
+    check_references_consistency(root)
 
     statuses = [r["status"] for r in RESULTS]
     summary = {

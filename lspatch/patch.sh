@@ -4,7 +4,7 @@
 #
 # 把 LSPosed 模块 APK 嵌入官方 Obsidian APK，输出可直接侧载的 LSPatch 修补版 APK。
 # 维护分支：https://github.com/JingMatrix/LSPatch （上游 LSPosed/LSPatch 已停更）
-#   本目录 lspatch.jar = 稳定通道 v1.2-487 release（class 文件版本 65，必须用 JDK 21 运行）；
+#   工具 jar 不入库，默认放 $HOME/.egobsidian-tools/lspatch.jar（稳定通道 v1.2-487 release，class 文件版本 65，必须用 JDK 21 运行）；
 #   API_CODE 102，现代 libxposed 模块与 legacy de.robv 模块均可加载。
 #   更新的 CI canary 见 https://github.com/JingMatrix/LSPatch/releases（canary-492，core 2.2）。
 #
@@ -16,6 +16,7 @@
 #               ../../../obsidian_research/obsidian_installed.apk
 #   MODULE_APK  模块 APK（默认 $ROOT/dist/eg-obsidian-module-0.1.0.apk）
 #   OUT_APK     输出 APK（默认 $ROOT/dist/eg-obsidian-lspatch-0.1.0.apk）
+#   LSPATCH_JAR LSPatch CLI 工具 jar（默认 $HOME/.egobsidian-tools/lspatch.jar；工具不入库，不自动下载）
 #
 # 示例：
 #   ./patch.sh
@@ -35,7 +36,7 @@ BASE_APK="${BASE_APK:-$DEFAULT_BASE}"
 MODULE_APK="${MODULE_APK:-${1:-$DEFAULT_MODULE}}"
 OUT_APK="${OUT_APK:-${2:-$DEFAULT_OUT}}"
 
-LSPATCH_JAR="$SCRIPT_DIR/lspatch.jar"
+LSPATCH_JAR="${LSPATCH_JAR:-$HOME/.egobsidian-tools/lspatch.jar}"
 
 # ---- 工具定位 -------------------------------------------------------------
 pick_java() {
@@ -78,7 +79,11 @@ echo "    Java     : $JAVA_BIN"
 echo "    工具链   : $BT_DIR"
 
 # ---- 前置校验 -------------------------------------------------------------
-[ -f "$LSPATCH_JAR" ] || { echo "ERROR: 缺少 $LSPATCH_JAR" >&2; exit 1; }
+if [ ! -f "$LSPATCH_JAR" ]; then
+  echo "ERROR: 缺少 LSPatch 工具 jar: $LSPATCH_JAR" >&2
+  echo "       请手动从 https://github.com/JingMatrix/LSPatch/releases 下载 v1.2-487 的 lspatch.jar 放到 $HOME/.egobsidian-tools/（或设置 LSPATCH_JAR=/path/to/lspatch.jar）；本脚本不自动下载。" >&2
+  exit 1
+fi
 [ -f "$BASE_APK" ]   || { echo "ERROR: 基底 APK 不存在: $BASE_APK" >&2; exit 1; }
 [ -f "$MODULE_APK" ] || { echo "ERROR: 模块 APK 不存在: $MODULE_APK（等待并行产物）" >&2; exit 1; }
 [ -x "$APKSIGNER" ]  || { echo "ERROR: 缺少 apksigner: $APKSIGNER" >&2; exit 1; }

@@ -14,6 +14,10 @@ import android.webkit.JavascriptInterface;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -22,12 +26,13 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>契约（对齐注入 JS）：
  * <ul>
- *   <li>{@code getBridgeState()} → {@code {ok, settings, runtime}}；settings 不含 MCP token；</li>
- *   <li>{@code saveSettings(json)} → 嵌套深合并落盘，返回 {@code {ok, settings, runtime}}；</li>
- *   <li>{@code resetToken()} / {@code copyAiConfig()} / {@code copyAuthorization()} / {@code copyText(text)}；</li>
- *   <li>{@code log(level, msg)} 转发本地日志到 EGLC {@code ui.log}（六级别、脱敏）；{@code postResult(id, payload)} 异步结果回包（id 为 String）；</li>
- *   <li>{@code queryLogs(requestJson)} / {@code exportLogs(requestJson)}：EGLC 0.17.0 结构化日志查询（游标分页/统计）与 JSONL 导出；</li>
- *   <li>{@code getNetworkCandidates()}：枚举可选具体 IPv4 网卡（EGM 0.6.0 纯 IPv4）。</li>
+ *   <li>所有 @JavascriptInterface 方法首参为进程级随机 {@code session}（nonce），入口先校验，失败返回 UNAUTHORIZED 或直接 return；</li>
+ *   <li>{@code getBridgeState(session)} → {@code {ok, settings, runtime}}；settings 不含 MCP token；</li>
+ *   <li>{@code saveSettings(session, json)} → 嵌套深合并落盘，返回 {@code {ok, settings, runtime}}；</li>
+ *   <li>{@code resetToken(session)} / {@code copyAiConfig(session)} / {@code copyAuthorization(session)} / {@code copyText(session, text)}；</li>
+ *   <li>{@code log(session, level, msg)} 转发本地日志到 EGLC {@code ui.log}（六级别、脱敏）；{@code postResult(session, id, payload)} 异步结果回包（id 为 String）；</li>
+ *   <li>{@code queryLogs(session, requestJson)} / {@code exportLogs(session, requestJson)}：EGLC 0.17.0 结构化日志查询（游标分页/统计）与 JSONL 导出；</li>
+ *   <li>{@code getNetworkCandidates(session)}：枚举可选具体 IPv4 网卡（EGM 0.7.0 具体 IPv4 列表）。</li>
  * </ul>
  *
  * <p>凭据红线：token 只存私有 prefs 单独 key，不进 settings、不进日志、不写入 vault；剪贴板内容标记 IS_SENSITIVE。</p>
@@ -35,7 +40,38 @@ import java.util.concurrent.TimeUnit;
 public final class ObsidianJsInterface {
     public static final ObsidianJsInterface INSTANCE = new ObsidianJsInterface();
 
+    /** 未授权会话统一回包（仅用于返回 JSON 的接口；void 接口直接 return）。 */
+    private static final String UNAUTHORIZED_JSON =
+            "{\"ok\":false,\"code\":\"UNAUTHORIZED\",\"error\":\"UNAUTHORIZED: invalid session\"}";
+
+    private static final Object NONCE_LOCK = new Object();
+    private static volatile String sSessionNonce;
+
     private ObsidianJsInterface() {
+    }
+
+    /** 进程级随机 session nonce（32 字节 Base64URL 无 padding，约 43 字符）；懒生成且进程内稳定。 */
+    static String ensureSessionNonce() {
+        String n = sSessionNonce;
+        if (n != null) return n;
+        synchronized (NONCE_LOCK) {
+            n = sSessionNonce;
+            if (n == null) {
+                byte[] bytes = new byte[32];
+                new SecureRandom().nextBytes(bytes);
+                n = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+                sSessionNonce = n;
+            }
+        }
+        return n;
+    }
+
+    /** 常量时间校验调用方 session；页面内外部 iframe / 非主 session 无法伪造。 */
+    static boolean isAuthorizedSession(String session) {
+        if (session == null || session.isEmpty()) return false;
+        return MessageDigest.isEqual(
+                session.getBytes(StandardCharsets.UTF_8),
+                ensureSessionNonce().getBytes(StandardCharsets.UTF_8));
     }
 
     // --------------------------------------------------------------------------------------
@@ -44,7 +80,8 @@ public final class ObsidianJsInterface {
 
     /** 面板读取状态：settings（剥离 token）+ runtime（服务 / 设备）。 */
     @JavascriptInterface
-    public String getBridgeState() {
+    public String getBridgeState(String session) {
+        if (!isAuthorizedSession(session)) return UNAUTHORIZED_JSON;
         try {
             JSONObject o = new JSONObject();
             o.put("ok", true);
@@ -58,7 +95,8 @@ public final class ObsidianJsInterface {
 
     /** 嵌套深合并 patch 并持久化；返回不含 token 的合并后设置与最新 runtime。 */
     @JavascriptInterface
-    public String saveSettings(String settingsJson) {
+    public String saveSettings(String session, String settingsJson) {
+        if (!isAuthorizedSession(session)) return UNAUTHORIZED_JSON;
         try {
             JSONObject out = EgObsidianModule.saveSettingsPatch(settingsJson);
             if (out == null) return errorJson("配置保存失败，请重试");
@@ -74,7 +112,8 @@ public final class ObsidianJsInterface {
 
     /** 重置 Bearer 令牌并在运行中服务生效；只回 runtime，不回完整令牌。 */
     @JavascriptInterface
-    public String resetToken() {
+    public String resetToken(String session) {
+        if (!isAuthorizedSession(session)) return UNAUTHORIZED_JSON;
         try {
             String token = EgObsidianModule.resetAuthToken();
             if (token == null || token.isEmpty()) return errorJson("令牌重置失败，请重试");
@@ -89,7 +128,8 @@ public final class ObsidianJsInterface {
 
     /** 复制完整 Authorization 请求头值（Bearer <token>）到剪贴板。 */
     @JavascriptInterface
-    public String copyAuthorization() {
+    public String copyAuthorization(String session) {
+        if (!isAuthorizedSession(session)) return UNAUTHORIZED_JSON;
         try {
             String token = EgObsidianModule.getAuthToken();
             if (token == null || token.isEmpty()) return errorJson("尚未生成令牌，请先开启 MCP 服务");
@@ -106,7 +146,8 @@ public final class ObsidianJsInterface {
 
     /** 复制带实时 token 与实际端点的 AI 客户端配置到剪贴板。 */
     @JavascriptInterface
-    public String copyAiConfig() {
+    public String copyAiConfig(String session) {
+        if (!isAuthorizedSession(session)) return UNAUTHORIZED_JSON;
         try {
             if (!EgObsidianModule.isMcpEnabled()) return errorJson("请先开启 MCP 服务再复制");
             if (!EgmService.isRunning()) {
@@ -134,7 +175,8 @@ public final class ObsidianJsInterface {
 
     /** 通用文本复制（面板通用用途；标记敏感剪贴板）。 */
     @JavascriptInterface
-    public void copyText(String text) {
+    public void copyText(String session, String text) {
+        if (!isAuthorizedSession(session)) return;
         try {
             copyToClipboardSync(text == null ? "" : text, "EGObsidian");
         } catch (Throwable ignored) {
@@ -143,7 +185,8 @@ public final class ObsidianJsInterface {
 
     /** JS 侧日志转发：level=trace/debug/info/warn/error/fatal；正文脱敏后写入 EGLC ui.log。 */
     @JavascriptInterface
-    public void log(String level, String msg) {
+    public void log(String session, String level, String msg) {
+        if (!isAuthorizedSession(session)) return;
         try {
             String lv = level == null ? "info" : level.trim().toLowerCase();
             EgLogStore.recordUi(lv, msg == null ? "" : msg);
@@ -153,7 +196,8 @@ public final class ObsidianJsInterface {
 
     /** 异步桥结果回包：callbackId 为 String（JS 侧已转字符串）。 */
     @JavascriptInterface
-    public void postResult(String id, String payload) {
+    public void postResult(String session, String id, String payload) {
+        if (!isAuthorizedSession(session)) return;
         WebViewBridge.onJsResult(id, payload);
     }
 
@@ -162,25 +206,28 @@ public final class ObsidianJsInterface {
     // --------------------------------------------------------------------------------------
 
     @JavascriptInterface
-    public String getPanelEnv() {
-        return getBridgeState();
+    public String getPanelEnv(String session) {
+        if (!isAuthorizedSession(session)) return UNAUTHORIZED_JSON;
+        return getBridgeState(session);
     }
 
     @JavascriptInterface
-    public String setMcpEnabled(boolean enabled) {
+    public String setMcpEnabled(String session, boolean enabled) {
+        if (!isAuthorizedSession(session)) return UNAUTHORIZED_JSON;
         try {
-            return saveSettings("{\"mcp\":{\"enabled\":" + enabled + "}}");
+            return saveSettings(session, "{\"mcp\":{\"enabled\":" + enabled + "}}");
         } catch (Throwable t) {
             return errorJson("保存开关失败: " + t);
         }
     }
 
     @JavascriptInterface
-    public String setMcpPort(int port) {
+    public String setMcpPort(String session, int port) {
+        if (!isAuthorizedSession(session)) return UNAUTHORIZED_JSON;
         if (port < 1024 || port > 65535) return errorJson("端口范围需为 1024–65535");
         try {
             JSONObject patch = new JSONObject().put("mcp", new JSONObject().put("port", port));
-            return saveSettings(patch.toString());
+            return saveSettings(session, patch.toString());
         } catch (Throwable t) {
             return errorJson("保存端口失败: " + t);
         }
@@ -188,7 +235,8 @@ public final class ObsidianJsInterface {
 
     /** 枚举当前手机可选的具体 IPv4 网卡地址（EGM 0.7.0：EgmNetworks.list() 含 127.0.0.1 且已去重，全部作为普通可选项）。 */
     @JavascriptInterface
-    public String getNetworkCandidates() {
+    public String getNetworkCandidates(String session) {
+        if (!isAuthorizedSession(session)) return UNAUTHORIZED_JSON;
         try {
             int port = EgmService.getBoundPort();
             if (port <= 0) port = SettingsStore.getPort();
@@ -203,13 +251,15 @@ public final class ObsidianJsInterface {
     }
 
     @JavascriptInterface
-    public void logUi(String msg) {
-        log("info", msg);
+    public void logUi(String session, String msg) {
+        if (!isAuthorizedSession(session)) return;
+        log(session, "info", msg);
     }
 
     /** 面板日志：EGLC 0.17.0 查询（请求 JSON 同 query_mcp_logs，默认附带 stats）。 */
     @JavascriptInterface
-    public String queryLogs(String requestJson) {
+    public String queryLogs(String session, String requestJson) {
+        if (!isAuthorizedSession(session)) return UNAUTHORIZED_JSON;
         try {
             JSONObject req = parseRequestObject(requestJson);
             if (!req.has("includeStats")) req.put("includeStats", true);
@@ -221,7 +271,8 @@ public final class ObsidianJsInterface {
 
     /** 面板导出：EGLC 0.17.0 导出到宿主私有 exports/，默认导出全部匹配记录（limit=0）。 */
     @JavascriptInterface
-    public String exportLogs(String requestJson) {
+    public String exportLogs(String session, String requestJson) {
+        if (!isAuthorizedSession(session)) return UNAUTHORIZED_JSON;
         try {
             JSONObject req = parseRequestObject(requestJson);
             if (!req.has("limit")) req.put("limit", 0);

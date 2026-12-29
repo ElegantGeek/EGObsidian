@@ -11,6 +11,7 @@ import android.webkit.WebView;
 import org.json.JSONObject;
 
 import java.lang.ref.WeakReference;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -36,10 +37,41 @@ final class WebViewBridge {
 
     private static final long IN_FLIGHT_PRE_TIMEOUT_GRACE_MS = 5 * 60 * 1000L;
 
-    /** 后备注入脚本前缀：确保缓存 HTML / 未命中注入时机的 WebView 也具备最新注入脚本。 */
-    private static final String CALL_SCRIPT_PREFIX =
-            "(function(){try{if(typeof window." + ModuleConfig.JS_INJECTED_FLAG + "!=='boolean'){\n"
-                    + HeadScript.JS + "\n}var id=";
+    /** 后备注入脚本前缀缓存（含进程级 session nonce 设置）；只在可信 http(s)://localhost 页面使用。 */
+    private static volatile String sCallScriptPrefix;
+
+    /** 主页面仅允许 Obsidian Capacitor 的 http(s)://localhost；严格 host 匹配，防 localhost.evil.com / IP / file。 */
+    static boolean isTrustedObsidianUrl(String url) {
+        if (url == null) return false;
+        String s = url.trim();
+        if (s.isEmpty()) return false;
+        try {
+            URI uri = new URI(s);
+            String scheme = uri.getScheme();
+            if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) return false;
+            if (!"localhost".equals(uri.getHost())) return false;
+            if (uri.getRawUserInfo() != null) return false;
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** 构造含 session nonce 的幂等注入脚本：先设置 nonce 再执行 HeadScript；已注入则直接返回。 */
+    static String buildInjectionScript() {
+        String nonce = ObsidianJsInterface.ensureSessionNonce();
+        return "(function(){try{if(window." + ModuleConfig.JS_INJECTED_FLAG + "){return;}"
+                + "window.__EG_OBSIDIAN_SESSION__='" + nonce + "';" + HeadScript.JS + "}catch(e){}})();";
+    }
+
+    /** 桥调用脚本前缀：先确保 HeadScript + session nonce，再在独立 IIFE 里执行本次 invoke。 */
+    private static String callScriptPrefix() {
+        String prefix = sCallScriptPrefix;
+        if (prefix != null) return prefix;
+        prefix = buildInjectionScript() + "\n(function(){try{var id=";
+        sCallScriptPrefix = prefix;
+        return prefix;
+    }
 
     private static final Object LOCK = new Object();
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1000);
@@ -93,6 +125,9 @@ final class WebViewBridge {
         // addJavascriptInterface 被本模块 hook：若本线程已在 attach 中（正是我们自己的注入调用），立即返回，
         // 避免 attach -> addJavascriptInterface -> hook -> attach 递归导致 StackOverflowError。
         if (Boolean.TRUE.equals(ATTACH_IN_PROGRESS.get())) return;
+        // URL 未知或不可信时绝不提前挂接口；等 onPageFinished 拿到可信 URL 再 attach。
+        String url = urlOf(webView);
+        if (url == null || !isTrustedObsidianUrl(url)) return;
         ATTACH_IN_PROGRESS.set(Boolean.TRUE);
         try {
             ATTACHED.add(webView);
@@ -106,8 +141,7 @@ final class WebViewBridge {
                     EgObsidianModule.log("addJavascriptInterface failed", t);
                 }
             }
-            String url = urlOf(webView);
-            if (url != null) KNOWN_URLS.put(webView, url);
+            KNOWN_URLS.put(webView, url);
             sWebViewRef = new WeakReference<WebView>(webView);
         } finally {
             ATTACH_IN_PROGRESS.remove();
@@ -275,7 +309,10 @@ final class WebViewBridge {
     static void rememberUrl(WebView webView, String url) {
         if (webView == null || url == null || url.isEmpty()) return;
         KNOWN_URLS.put(webView, url);
-        sWebViewRef = new WeakReference<WebView>(webView);
+        // sWebViewRef 只在可信 WebView 上更新；不可信页面只记录 URL 供过滤/排查。
+        if (isTrustedObsidianUrl(url) && isTrustedObsidianUrl(urlOf(webView))) {
+            sWebViewRef = new WeakReference<WebView>(webView);
+        }
     }
 
     private static String urlOf(WebView webView) {
@@ -312,7 +349,9 @@ final class WebViewBridge {
             return candidates.get(0);
         }
         WeakReference<WebView> ref = sWebViewRef;
-        return ref == null ? null : ref.get();
+        WebView w = ref == null ? null : ref.get();
+        if (w != null && isTrustedObsidianUrl(urlOf(w))) return w;
+        return null;
     }
 
     static List<WebView> getCandidates() {
@@ -350,20 +389,21 @@ final class WebViewBridge {
     private static void collectCandidatesOnMain(List<WebView> out, Set<WebView> seen) {
         WeakReference<WebView> lastGood = sLastGoodRef;
         WebView lg = lastGood == null ? null : lastGood.get();
-        if (lg != null) {
+        if (lg != null && isTrustedObsidianUrl(urlOf(lg))) {
             out.add(lg);
             seen.add(lg);
         }
         WeakReference<WebView> cur = sWebViewRef;
         WebView cw = cur == null ? null : cur.get();
-        if (cw != null && !seen.contains(cw)) {
+        if (cw != null && isTrustedObsidianUrl(urlOf(cw)) && !seen.contains(cw)) {
             out.add(cw);
             seen.add(cw);
         }
         try {
             synchronized (ATTACHED) {
                 for (WebView candidate : ATTACHED) {
-                    if (candidate != null && !seen.contains(candidate)) {
+                    if (candidate != null && !seen.contains(candidate)
+                            && isTrustedObsidianUrl(urlOf(candidate))) {
                         out.add(candidate);
                         seen.add(candidate);
                     }
@@ -406,7 +446,7 @@ final class WebViewBridge {
                 if (settledOk) {
                     WeakReference<WebView> wref = flight.webViewRef;
                     WebView fromWv = wref == null ? null : wref.get();
-                    if (fromWv != null) {
+                    if (fromWv != null && isTrustedObsidianUrl(urlOf(fromWv))) {
                         sLastGoodRef = new WeakReference<WebView>(fromWv);
                         sWebViewRef = new WeakReference<WebView>(fromWv);
                     }
@@ -417,7 +457,7 @@ final class WebViewBridge {
         if (future != null) {
             WeakReference<WebView> wref = PENDING_WV.get(id);
             WebView fromWv = wref == null ? null : wref.get();
-            if (fromWv != null && settledOk) {
+            if (fromWv != null && settledOk && isTrustedObsidianUrl(urlOf(fromWv))) {
                 sLastGoodRef = new WeakReference<WebView>(fromWv);
                 sWebViewRef = new WeakReference<WebView>(fromWv);
             }
@@ -482,21 +522,23 @@ final class WebViewBridge {
             } catch (Throwable ignored) {
             }
             String paramsJson = bridgeArgs.toString();
+            String jsSession = JSONObject.quote(ObsidianJsInterface.ensureSessionNonce());
+            String jsId = JSONObject.quote(id);
 
-            final String script = CALL_SCRIPT_PREFIX + id
+            final String script = callScriptPrefix() + id
                     + ";if(typeof window.__EG_OBSIDIAN__==='object'&&window.__EG_OBSIDIAN__.invoke){"
                     + "Promise.resolve(window.__EG_OBSIDIAN__.invoke(" + JSONObject.quote(method) + ","
                     + JSONObject.quote(paramsJson) + ")).then(function(j){try{if(window."
                     + ModuleConfig.JS_INTERFACE_NAME + ")window." + ModuleConfig.JS_INTERFACE_NAME + ".postResult("
-                    + JSONObject.quote(id) + ",String(j==null?'':j));}catch(_){}},"
+                    + jsSession + "," + jsId + ",String(j==null?'':j));}catch(_){}},"
                     + "function(e){try{if(window." + ModuleConfig.JS_INTERFACE_NAME + ")window."
-                    + ModuleConfig.JS_INTERFACE_NAME + ".postResult(" + JSONObject.quote(id) + ","
+                    + ModuleConfig.JS_INTERFACE_NAME + ".postResult(" + jsSession + "," + jsId + ","
                     + "JSON.stringify({ok:false,code:'INTERNAL',error:String(e&&e.message||e)}));}catch(_){}});"
                     + "}else if(window." + ModuleConfig.JS_INTERFACE_NAME + "){window."
-                    + ModuleConfig.JS_INTERFACE_NAME + ".postResult(" + JSONObject.quote(id) + ","
+                    + ModuleConfig.JS_INTERFACE_NAME + ".postResult(" + jsSession + "," + jsId + ","
                     + "JSON.stringify({ok:false,code:'JS_HOOK_NOT_INSTALLED',error:'注入脚本未执行'}));}"
                     + "}catch(e){try{if(window." + ModuleConfig.JS_INTERFACE_NAME + ")window."
-                    + ModuleConfig.JS_INTERFACE_NAME + ".postResult(" + JSONObject.quote(id) + ","
+                    + ModuleConfig.JS_INTERFACE_NAME + ".postResult(" + jsSession + "," + jsId + ","
                     + "JSON.stringify({ok:false,code:'INTERNAL',error:String(e&&e.message||e)}));}catch(_){}}})();";
 
             InFlightCall flight = null;
@@ -515,6 +557,11 @@ final class WebViewBridge {
                     @Override
                     public void run() {
                         try {
+                            // 最后一道防线：绝不向非可信 URL（外部页面/iframe/导航后的 WebView）evaluate HeadScript。
+                            if (!isTrustedObsidianUrl(urlOf(webView))) {
+                                future.completeExceptionally(new IllegalStateException("UNTRUSTED_WEBVIEW_URL"));
+                                return;
+                            }
                             try { webView.resumeTimers(); } catch (Throwable ignored) {
                             }
                             try { webView.onResume(); } catch (Throwable ignored) {

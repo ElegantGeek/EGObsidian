@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* EGObsidian v0.3.7 交互控件 / 原生 SettingPage 二级导航 / 滚动保持静态 + DOM 单测（无外部依赖）：
+/* EGObsidian v0.3.8 交互控件 / 原生 SettingPage 二级导航 / 滚动保持静态 + DOM 单测（无外部依赖）：
  * - 校验 UI 交互化关键实现存在、旧输入框/下拉/三模式文案已清理；
  * - 提取真实 chips / stepper 函数，用最小 DOM stub 验证选中态与数值边界；
  * - 提取真实 parseExcludesState / composeExcludes / isValidBindIpv4 验证排除项预设与旧规则保留；
@@ -169,6 +169,13 @@ check('native_titlebar_preserved_not_hidden', src.includes("var titlebarEl = el(
   !/\.setting-page-titlebar[^'}]*\{[^}]*display:\s*none/i.test(src) &&
   !/\.setting-page-titlebar\s*\+\s*\.setting-page-content/.test(src) &&
   !/titlebar[^'}]*\{[^}]*margin-top:\s*-/.test(src));
+check('session_nonce_bridge_guard', src.includes("var SESSION_NONCE = String(window.__EG_OBSIDIAN_SESSION__ || '');") &&
+  src.includes('try { delete window.__EG_OBSIDIAN_SESSION__; } catch (e) {}') &&
+  src.includes('return !!(SESSION_NONCE && window.EGObsidianNative') &&
+  src.includes('if (!SESSION_NONCE) return null;') &&
+  src.includes('args.unshift(SESSION_NONCE);') &&
+  src.includes("bridge.call('getNetworkCandidates')") &&
+  !/(?:window\.)?EGObsidianNative\s*\.\s*\w+\s*\(/.test(src));
 check('primary_has_no_long_lists', primaryBlock.length > 0 &&
   !primaryBlock.includes('self.stepper(') && !primaryBlock.includes('self.chips(') &&
   !primaryBlock.includes('EXCLUDE_PRESETS') && !primaryBlock.includes('passwordField(') &&

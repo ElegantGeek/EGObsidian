@@ -31,7 +31,7 @@ public final class ModuleConfig {
 
     /** EGM 服务名 / app_id（日志与服务识别）；EGLC app_id 固定宿主项目名 Obsidian。 */
     public static final String SERVICE_NAME = "eg-obsidian-module";
-    public static final String SERVICE_VERSION = "0.3.7";
+    public static final String SERVICE_VERSION = "0.3.8";
 
     /** 默认仅绑定本机回环 127.0.0.1:27125。 */
     public static final int DEFAULT_PORT = 27125;

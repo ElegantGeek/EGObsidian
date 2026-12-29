@@ -35,13 +35,17 @@
 (function () {
   'use strict';
 
+  /* 安全：读取并删除注入时一次性写入的进程级 session nonce；为空则桥不可用（fail closed）。 */
+  var SESSION_NONCE = String(window.__EG_OBSIDIAN_SESSION__ || '');
+  try { delete window.__EG_OBSIDIAN_SESSION__; } catch (e) {}
+
   /* 幂等保护：重复注入直接退出，不重复挂载观察者 / 面板 / 队列。 */
   if (window.__EG_OBSIDIAN_INJECTED__) {
     return;
   }
   window.__EG_OBSIDIAN_INJECTED__ = true;
 
-  var VERSION = '0.3.7';
+  var VERSION = '0.3.8';
 
   /* ---------------------------------------------------------------------------
    * 0. 常量与默认配置
@@ -208,13 +212,12 @@
   function legacyCandidateIps() {
     var out = [];
     try {
-      if (window.EGObsidianNative && typeof window.EGObsidianNative.getNetworkCandidates === 'function') {
-        var parsed = safeJsonParse(window.EGObsidianNative.getNetworkCandidates(), null);
-        var items = parsed && Array.isArray(parsed.items) ? parsed.items : [];
-        for (var i = 0; i < items.length; i++) {
-          var ip = items[i] && items[i].ip ? String(items[i].ip).trim() : '';
-          if (ip && ip !== '127.0.0.1' && isValidBindIpv4(ip) && out.indexOf(ip) < 0) out.push(ip);
-        }
+      if (typeof bridge === 'undefined' || !bridge || typeof bridge.call !== 'function') return out;
+      var parsed = safeJsonParse(bridge.call('getNetworkCandidates'), null);
+      var items = parsed && Array.isArray(parsed.items) ? parsed.items : [];
+      for (var i = 0; i < items.length; i++) {
+        var ip = items[i] && items[i].ip ? String(items[i].ip).trim() : '';
+        if (ip && ip !== '127.0.0.1' && isValidBindIpv4(ip) && out.indexOf(ip) < 0) out.push(ip);
       }
     } catch (e) {}
     return out;
@@ -394,12 +397,14 @@
   var bridge = {
     _stateCache: null,
     available: function () {
-      return !!(window.EGObsidianNative && typeof window.EGObsidianNative.getBridgeState === 'function');
+      return !!(SESSION_NONCE && window.EGObsidianNative && typeof window.EGObsidianNative.getBridgeState === 'function');
     },
     call: function (method) {
+      if (!SESSION_NONCE) return null; // fail closed：无注入 nonce 时不调用任何原生接口
       var iface = window.EGObsidianNative;
       if (!iface || typeof iface[method] !== 'function') return null;
       var args = Array.prototype.slice.call(arguments, 1);
+      args.unshift(SESSION_NONCE);
       try { return iface[method].apply(iface, args); }
       catch (e) { return null; }
     },

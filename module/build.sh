@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# EGObsidian v0.3.7 模块壳构建：EGM 0.7.0 SDK + EGLC 0.17.0 + libxposed API 102 + D8 多 dex + v1/v2/v3 签名
+# EGObsidian v0.3.8 模块壳构建：EGM 0.7.0 SDK + EGLC 0.17.0 + libxposed API 102 + D8 多 dex + v1/v2/v3 签名
 # 无 Gradle：javac + kotlinc（embeddable）+ d8 + aapt2 + zipalign + apksigner。
 set -euo pipefail
 export TZ=UTC

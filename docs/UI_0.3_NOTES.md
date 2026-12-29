@@ -205,3 +205,12 @@
 - 结果：verify **PASS=23 WARN=1 FAIL=0 INFO=1**；迁移 15 项、toggle 28 项、UI 控件 232 项 **ALL PASS**。
 - 产物：`dist/eg-obsidian-module-0.3.7.apk`，11,175,747 B，SHA-256 `bb553a3b41913f9b83b4841bac158d9041607a5f5ad7174cdcce1bbb24069ae9`，`0.3.7 (15)`；本轮未操作手机、未发布（待主代理安装确认后再按 egr 发布）。
 
+## 14. v0.3.8 安全加固：主 WebView 白名单与 session nonce
+
+- **WebView 白名单**：仅信任 `http(s)://localhost`（scheme 限 http/https、host 严格等于 localhost、禁止 userinfo）；`attach` 在 URL 未知/不可信时不挂接口；`getCandidates/getWebView/collectCandidatesOnMain/onJsResult/invoke` 全链路仅保留/更新/求值可信 WebView；`onPageFinished` 可信才 attach+ensureScriptInjected，不可信 detach；`ensureScriptInjected(w,url)` 校验可信 URL；`loadUrl` 仅记录 URL。
+- **Session nonce**：`ObsidianJsInterface` 进程级 SecureRandom 32 字节 Base64URL nonce，全部 15 个 `@JavascriptInterface` 方法首参 `String session` 并在入口 guard；JSON 失败返回 UNAUTHORIZED，void 直接 return；内部互调传同一 session。
+- **注入/桥**：`WebViewBridge.buildInjectionScript()` 先写 `window.__EG_OBSIDIAN_SESSION__` 再执行 HeadScript（幂等），postResult 携带 nonce；JS 顶部读取并 delete 该值，空则 fail closed；`bridge.call` prepend nonce；`legacyCandidateIps` 走 `bridge.call('getNetworkCandidates')`，无直接裸调。
+- **测试**：verify 新增 `webview_url_whitelist`/`js_session_nonce`/`no_global_injection`/`egabout_check`/`references_consistency`；UI 测试新增 `session_nonce_bridge_guard`（233 项）；`egabout check .` PASS。
+- **源码卫生**：`lspatch/lspatch.jar` 移至 `~/.egobsidian-tools/lspatch.jar`；`lspatch/patch.sh` 默认外部路径并对缺失给清晰提示（不自动下载）；源码包不再含该 jar。
+- 产物：`dist/eg-obsidian-module-0.3.8.apk`，`0.3.8 (16)`，11,192,131 B，SHA-256 `2ce1e662ab7d594343d5359ff9999f570ff5008e2e4c290f6c634aef4326c056`；本轮未操作手机、未发布（待主代理安装确认后再按 egr 发布）。
+

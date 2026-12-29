@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.3.8 (2026-12-29)
+
+**安全加固（WebView 主页面白名单 + session nonce）与工程质量修复**：版本 `0.3.8 / versionCode 16`，包名/签名/EGM 0.7.0/EGLC 0.17.0 不变，不引入 EGK；保留 v0.3.6/v0.3.7 的去冗余、stepper、chips 与原生 titlebar 修复。
+
+### 安全加固
+
+- **WebView URL 白名单**：`WebViewBridge.isTrustedObsidianUrl` 仅接受 scheme `http/https`、host 严格等于 `localhost`、禁止 `userinfo`（拒绝 `localhost.evil.com`、IP、`file://`、其他 host）。`attach` 仅在 URL 已知且可信时才 `addJavascriptInterface`、加入 `ATTACHED` 并更新 `sWebViewRef`，URL 未知/不可信直接返回、不提前挂接口；`getCandidates/getWebView/collectCandidatesOnMain/onJsResult/invoke` 全链路仅保留/更新/求值可信 WebView；`invoke` 在 `evaluateJavascript` 前再做最后一次可信 URL 校验。
+- **页面生命周期收口**：`EgObsidianModule.onPageFinished` 先 `rememberUrl`，仅当 `isTrustedObsidianUrl(url)` 为真才 `attach(w)` 并 `ensureScriptInjected(w, url)`，非可信页面 `detach` 候选且不注入；`ensureScriptInjected` 再次校验可信 URL；`loadUrl` hook 仅记录 URL，不在未知/外部 URL 注入；保留 `addJavascriptInterface` 自触发保护与候选 failover/TTL。
+- **Session nonce**：`ObsidianJsInterface` 使用 `SecureRandom` 32 字节生成 Base64URL（无 padding，约 43 字符）进程级 nonce（`ensureSessionNonce` 懒生成、进程内稳定），`isAuthorizedSession` 用 `MessageDigest.isEqual` 常量时间比较。全部 15 个 `@JavascriptInterface` 公开方法首参改为 `String session` 并在入口先校验；失败时 JSON 接口返回 `{"ok":false,"code":"UNAUTHORIZED","error":"UNAUTHORIZED: invalid session"}`，void 接口直接 return；内部互调（`getPanelEnv`→`getBridgeState`、`setMcpEnabled`/`setMcpPort`→`saveSettings`、`logUi`→`log`）传递同一 session。
+- **注入与 JS 桥**：native 注入统一走 `WebViewBridge.buildInjectionScript()`，先写 `window.__EG_OBSIDIAN_SESSION__='<nonce>'` 再执行 `HeadScript.JS`，带 `__EG_OBSIDIAN_INJECTED__` 幂等保护；`postResult` 也携带 nonce。JS 顶部读取并 `delete window.__EG_OBSIDIAN_SESSION__`，`SESSION_NONCE` 为空则桥不可用（fail closed）；`bridge.call` 自动 `args.unshift(SESSION_NONCE)`；`bridge.available` 要求 nonce；`legacyCandidateIps` 改走 `bridge.call('getNetworkCandidates')`，JS 不再直接裸调任何 `EGObsidianNative` 方法。HeadScript.java 已重新生成并与 JS 逐字节一致。
+
+### 工程质量 / 发布门禁 / 源码包卫生
+
+- **egabout 引用一致性**：`AGENTS.md` 引用清单新增 `EGLC 组件` 行（`eglc-core、eglc-export、eglc-query、eglc-storage` 内置 vendor 源码）；新增 `tools/finalize_readme.py`，在 `README.md` 末尾幂等追加/替换「## 关于与致谢」「## 许可证」（AGPL-3.0-or-later、LICENSE 链接，含 EGLC/EGM/jni/Kotlin/libxposed API/WebDAV 快照备份引擎/Obsidian），`egabout check .` **PASS**（refs 8 / deps 10 / about_sources 2 / missing 空）。`BUILD.md`/`AGENTS.md` 写明每次 `egr render --write` 后运行 `python3 tools/finalize_readme.py` 再 verify/check。
+- **verify/test**：`verify_v020.py` 升级 0.3.8/16，新增 `webview_url_whitelist`、`js_session_nonce`、`no_global_injection`、`egabout_check`、`references_consistency`；`test_ui_controls.js` 新增 `session_nonce_bridge_guard`（增至 233 项）。修正 `AGENTS.md` v0.3.7 已发布/已安装却写“未操作手机、未发布”的旧文字。
+- **源码包卫生**：`lspatch/lspatch.jar`（12 MB）移出仓库到 `~/.egobsidian-tools/lspatch.jar`；`lspatch/patch.sh` 默认 `LSPATCH_JAR="${LSPATCH_JAR:-$HOME/.egobsidian-tools/lspatch.jar}"`，缺失时给出下载/放置说明并退出、不自动下载；`.gitignore` 保留 `lspatch/lspatch.jar`，BUILD/AGENTS 说明 LSPatch 可选且工具 jar 不入库/不入源码包。
+
+### 构建与测试
+
+- 产物：`dist/eg-obsidian-module-0.3.8.apk`，`0.3.8 (16)`，11,192,131 B，SHA-256 `2ce1e662ab7d594343d5359ff9999f570ff5008e2e4c290f6c634aef4326c056`；签名 v2/v3 true（证书不变），zipalign 16KB 通过。
+- 结果：verify **PASS=28 WARN=1 FAIL=0 INFO=1**（仅 v1 签名可选 WARN）；迁移 15 项、toggle 28 项、UI 233 项全 **ALL PASS**；`egabout check .` **PASS**；`egspec validate --project .` **PASS (6/6)**；`egr --json check --dir .` **0 命中**。
+- 本轮未操作手机；由主代理安装确认后再按 egr 发布 v0.3.8，v0.3.5/v0.3.6/v0.3.7 历史目录与 Release 保留不动。
+  - 真机确认：v0.3.8 (16) 已由主代理安装到一加 13，`versionName=0.3.8 / versionCode=16`，设备端 base.apk SHA-256 `2ce1e662ab7d594343d5359ff9999f570ff5008e2e4c290f6c634aef4326c056` 与本地完全一致，已启动 Obsidian 一次；session nonce 后主 WebView 功能与外部页面隔离仍待用户真机确认。
+
 ## 0.3.7 (2026-12-29)
 
 **撤销手机端隐藏原生 titlebar 的 CSS，修复内容与顶部返回按钮重叠**：按 v0.3.6 真机「端口」页截图反馈，去冗余地保留，但页面内容顶到屏幕最上方与原生悬浮 `←`/`X` 重叠。版本 `0.3.7 / versionCode 15`（按用户指定使用 15，不使用 14），包名/签名/EGM 0.7.0/EGLC 0.17.0 不变，不引入 EGK。

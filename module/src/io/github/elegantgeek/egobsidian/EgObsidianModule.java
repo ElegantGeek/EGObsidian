@@ -123,8 +123,15 @@ public class EgObsidianModule extends XposedModule {
                                 Object url = chain.getArg(1);
                                 if (wv instanceof WebView) {
                                     WebView w = (WebView) wv;
-                                    if (url instanceof String) WebViewBridge.rememberUrl(w, (String) url);
-                                    ensureScriptInjected(w);
+                                    String u = url instanceof String ? (String) url : null;
+                                    if (u != null) WebViewBridge.rememberUrl(w, u);
+                                    if (WebViewBridge.isTrustedObsidianUrl(u)) {
+                                        WebViewBridge.attach(w);
+                                        ensureScriptInjected(w, u);
+                                    } else {
+                                        // 非可信页面：不挂接口、不注入脚本，并移除候选。
+                                        WebViewBridge.detach(w);
+                                    }
                                 }
                             } catch (Throwable t) {
                                 pLog(Log.ERROR, TAG, "WebViewClient.onPageFinished hook error", t);
@@ -149,9 +156,8 @@ public class EgObsidianModule extends XposedModule {
                         try {
                             if (self instanceof WebView && urlArg instanceof String) {
                                 String u = (String) urlArg;
-                                if (u.startsWith("http://") || u.startsWith("https://") || u.startsWith("file://")) {
-                                    WebViewBridge.rememberUrl((WebView) self, u);
-                                }
+                                // loadUrl 仅记录 URL；是否 attach/注入由 URL 白名单在 onPageFinished / getCandidates 决定。
+                                if (!u.isEmpty()) WebViewBridge.rememberUrl((WebView) self, u);
                             }
                         } catch (Throwable t) {
                             pLog(Log.ERROR, TAG, "WebView.loadUrl hook error", t);
@@ -164,13 +170,12 @@ public class EgObsidianModule extends XposedModule {
         }
     }
 
-    /** 页面完成后兜底：若注入全局尚未挂载，evaluate 一次 HeadScript（幂等）。 */
-    private void ensureScriptInjected(final WebView webView) {
+    /** 页面完成后兜底：仅对可信 http(s)://localhost 页面 evaluate 含 session nonce 的 HeadScript（幂等）。 */
+    private void ensureScriptInjected(final WebView webView, String url) {
         if (webView == null) return;
+        if (!WebViewBridge.isTrustedObsidianUrl(url)) return;
         try {
-            webView.evaluateJavascript(
-                    "(function(){try{if(typeof window." + ModuleConfig.JS_INJECTED_FLAG + "!=='boolean'){"
-                            + HeadScript.JS + "}}catch(e){}})();", null);
+            webView.evaluateJavascript(WebViewBridge.buildInjectionScript(), null);
         } catch (Throwable t) {
             pLog(Log.WARN, TAG, "ensureScriptInjected failed: " + t);
         }

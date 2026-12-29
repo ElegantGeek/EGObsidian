@@ -15,6 +15,9 @@
   - 以上 skill 一律跟随用户环境中的最新版执行，不写死、不沿用旧版本号；每次使用前刷新对应 SKILL.md。
   - 项目固定由 egdev 调度、egspec 维护本规范与项目登记（不参与勾选）。
   - UI 不启用 egui 或其他 UI skill：手写注入 DOM/CSS/JS，1:1 保持 Obsidian 原生 CSS 变量、字体、间距、控件和深浅色主题；模块本身不提供独立界面或 launcher。设置项优先交互式（chips / stepper / Obsidian 原生开关 / 分段），仅 URL、账号、密码、远端目录、关键字等必要项保留输入框；密码框提供显示/隐藏，危险操作（重置 Token）两步确认。
+  - 安全边界（v0.3.8 起）：WebView JS 接口仅服务主 WebView 且仅信任 `http(s)://localhost`；所有 `@JavascriptInterface` 方法首参强制进程级随机 session nonce（常量时间校验、fail closed）；非可信 URL 不 attach、不注入 HeadScript、不 evaluate。
+  - LSPatch patch 为可选辅助，`lspatch/lspatch.jar` 不入库也不入源码包，默认从 `${LSPATCH_JAR:-$HOME/.egobsidian-tools/lspatch.jar}` 读取（缺失只提示不自动下载）。
+  - 发布文档：每次 `egr render --write` 重写 README 后必须运行 `python3 tools/finalize_readme.py` 追加/替换「关于与致谢」「许可证」区块，再跑 `tools/verify_v020.py`（含 `egabout check .` / 引用一致性）与 egr check。
   - 免 root / LSPatch 版本由用户自行处理，本项目不负责。
   - 配置默认值按明确产品要求设置；旧版本持久化配置升级时必须做一次性迁移，不能因旧值残留导致默认行为失效。官方远端三开关（隐藏官方同步/发布入口、拦截官方远端域名、禁用 Sync/Publish 核心插件）默认开启，仍允许用户手动关闭。
   - 手机操作保持克制：最终 APK 只安装一次，禁止反复 force-stop / am start / 反复拉起 Obsidian；禁止未经用户同意重启手机；真机 UI 与交互验证由用户手动确认并截图。
@@ -22,7 +25,7 @@
   - 品牌/应用可见名称统一为 **EGObsidian**（EG + Obsidian，中间无空格）；仅项目目录名 `EG-Obsidian`、包名 `io.github.elegantgeek.egobsidian` 与既有签名证书 DN（历史沿用）例外。
   - 发布与版本：未获用户明确指示不创建 GitHub 仓库或 Release；版本变更同步 `module/version.properties`、README、CHANGELOG 与验证报告。
 - 偏差审计：
-  - v0.3.7（本轮）：撤销 v0.3.6 在手机端隐藏原生 `.setting-page-titlebar` 及相邻 `.setting-page-content` 顶部间距覆盖的两条 CSS，并删除首组 `margin-top:0`，恢复原生 titlebar 正常显示/占位，解决真机内容顶到屏幕最上方与原生 `←`/`X` 重叠；保留 v0.3.6 去重（无同名 group heading/重复行说明/底部状态）、一级 desc 精简、stepper 无 `mod-stepper` 单行完整、chips 紧凑与原生页面栈/返回/滑动；修正认知：v0.3.6 截图灰字「端口」是 group heading 不是 titlebar。`verify_v020.py` 升级 0.3.7/15 并改为禁止隐藏原生 titlebar / 覆盖相邻间距，`test_ui_controls.js` 同步替换断言；verify PASS=23/WARN=1/FAIL=0/INFO=1，迁移/toggle/UI 全绿；未操作手机，待主代理安装确认后再发布。
+  - v0.3.7（历史，已发布）：撤销 v0.3.6 在手机端隐藏原生 `.setting-page-titlebar` 及相邻 `.setting-page-content` 顶部间距覆盖的两条 CSS，并删除首组 `margin-top:0`，恢复原生 titlebar 正常显示/占位，解决真机内容顶到屏幕最上方与原生 `←`/`X` 重叠；保留 v0.3.6 去重、一级 desc 精简、stepper 无 `mod-stepper` 单行完整、chips 紧凑与原生页面栈/返回/滑动；修正认知：v0.3.6 截图灰字「端口」是 group heading 不是 titlebar。`verify_v020.py` 升级 0.3.7/15 并改为禁止隐藏原生 titlebar / 覆盖相邻间距，`test_ui_controls.js` 同步替换断言；verify PASS=23/WARN=1/FAIL=0/INFO=1，迁移/toggle/UI 全绿；已由主代理安装（手机内 APK SHA-256 与本地一致，连接端口 25601）并按 egr 发布 v0.3.7。
   - 本轮按 egdev V5.0.2 继承检查：原 `AGENTS.md` 缺少「偏差审计 / 待验证 / 引用清单」三块，已按 egspec 六块模板补齐。
   - 本轮范围为「补齐规范并登记」：未修改业务代码、未重新构建 APK。
   - v0.2.4：历史保活组件（原 4.0.0 / WebView 1.0.0）已从代码、依赖、构建脚本、运行时接线、注入面板、文档与引用清单中彻底移除。
@@ -33,9 +36,11 @@
   - v0.3.2：按 `egm` V2.0.1 / SDK 0.7.0 升级：`module/libs/egm-0.7.0.aar`（官方 SHA-256 `3f59cec9c6b7c6fa8324a4046300844d2b3a1b8b5404e8edda46995dad033b07`）替换旧 0.6 AAR，`build.sh` 路径与 SHA-256 强校验；移除 `EgmNetworkAddress.isLoopback` 引用与 4 参构造，`SettingsStore.currentNonLoopbackIps()` 按 `address.equals("127.0.0.1")` 判回环；`ObsidianJsInterface.networkItems()` 将 `EgmNetworks.list()` 展平为**单一多选 IPv4 列表**（含 127.0.0.1 且去重，异常兜底回环）；监听网卡 UI 删除固定锁定回环行，127.0.0.1 与其它网卡同为普通开关，新增「全选」「清空」「刷新网卡」，清空/最后一项取消回退 `["127.0.0.1"]`，离线已选保留；`normalizeSettings` 不再强制补回环（仅空列表回退）；schema 保持 6（兼容旧 `bindAddresses`）；保留 v0.3.1 滚动保持与移动端紧凑 CSS 修复；不重新引入 EGK；文档重命名 `docs/EGM_0.7_INTEGRATION.md`；`verify_v020.py` 升级至 0.3.2/9 与 0.7.0 检查；未操作手机。
   - v0.3.1：修复真机反馈的设置页点击开关/控件后整页重渲染跳回顶部：`renderPanel` 在 `empty(container)` 前捕获 container/祖先/设置宿主/root/window 滚动位置，重建后同步 + requestAnimationFrame + setTimeout 0/60ms 恢复；`save()`（含 skipRender stepper）、tab update/display、重置 Token、刷新网卡、自定义规则删除统一走 `rerenderPreservingScroll`/`scheduleScrollRestore`；移动端 `.eg-chips`/`.eg-chip`/`.eg-stepper`/`.eg-step-btn`/`.eg-stepper-value` 用 !important 压回横向紧凑布局（不继承移动端 `.button` 整行宽），锁定回环开关改为清晰开启态 + 已锁定文案。
   - v0.3.0：按 `egm` V2.0.0 / SDK 0.6.0 升级：替换 旧 0.6 AAR（官方 SHA-256 校验），`EgmService` 改用 `EgmServer.Builder.bindAddresses` + `EgmNetworks` + `EgmClientPrompt`，移除 `EgmNetworkMode`/`networkMode`/`selectedIps`/通配监听旧语义；`SettingsStore` schema 6 迁移（loopback/selected/all → 具体 IPv4 列表）；注入前端交互化（端口 stepper、监听网卡开关、WebDAV 间隔 chips、排除项预设开关+自定义规则折叠保留、日志 chips、密码显隐、Token 两步确认）；EGLC 保持 0.17.0（已是当前最新），未改 WebDAV 备份/恢复与官方远端三开关语义。
-  - 已启用 skill 为 `eglc、egm、egr、egabout、eglink`；`egui` 未启用。本轮未操作手机、未提交/发布 GitHub。
+  - 已启用 skill 为 `eglc、egm、egr、egabout、eglink`；`egui` 未启用。当前发布状态以「待验证 / 遗留」与下节发布记录为准（v0.3.5/v0.3.6/v0.3.7 已发布，v0.3.8 待主代理安装后再发布）。
 - 待验证 / 遗留：
-  - v0.3.7 已构建 `dist/eg-obsidian-module-0.3.7.apk`（`0.3.7 / 15`，11,175,747 B，SHA-256 `bb553a3b41913f9b83b4841bac158d9041607a5f5ad7174cdcce1bbb24069ae9`），主机侧 verify（PASS=23/WARN=1/FAIL=0/INFO=1）、迁移（15 项）、toggle（28 项）、UI 控件 232 项全通过；未操作手机、未提交/发布。待主代理安装后确认 9 个二级页均在原生 titlebar 下方正常留白、无重叠，且 stepper/chips/去重保持；完整端到端回归同 v0.3.5 仍未验证。
+  - v0.3.8（本轮）：安全加固与工程质量修复——`WebViewBridge` 新增 `isTrustedObsidianUrl`（仅 http/https、host 严格 `localhost`、禁止 userinfo），`attach` 仅在 URL 已知且可信时挂接口/加入候选；`getCandidates/getWebView/collectCandidatesOnMain/onJsResult/invoke` 全链路仅保留并只向可信 WebView 更新引用/evaluate；`EgObsidianModule.onPageFinished` 可信才 attach+ensureScriptInjected，不可信 detach，`loadUrl` 仅记录 URL，`ensureScriptInjected(w,url)` 再校验可信 URL；`ObsidianJsInterface` 增加进程级 SecureRandom 32 字节 Base64URL nonce（`ensureSessionNonce`/`isAuthorizedSession` 常量时间 MessageDigest.isEqual），全部 15 个 `@JavascriptInterface` 方法首参改 `String session` 并在入口 guard（JSON 失败返回 UNAUTHORIZED，void 直接 return），内部互调传同一 session；JS 顶部读取并 delete `window.__EG_OBSIDIAN_SESSION__`（空则 fail closed），`bridge.available` 要求 nonce，`bridge.call` prepend nonce，`legacyCandidateIps` 改走 `bridge.call('getNetworkCandidates')`，无直接裸调 EGObsidianNative；native 注入统一 `WebViewBridge.buildInjectionScript()` 先写 nonce 再执行 HeadScript（幂等），postResult 携带 nonce；`verify_v020.py` 新增 `webview_url_whitelist`/`js_session_nonce`/`no_global_injection`/`egabout_check`/`references_consistency` 检查，`test_ui_controls.js` 新增 `session_nonce_bridge_guard`；新增 `tools/finalize_readme.py` 并在 AGENTS 引用清单补 EGLC 组件四 crate token，运行后 `egabout check .` PASS；`lspatch/lspatch.jar` 移出仓库至 `~/.egobsidian-tools/lspatch.jar`，`lspatch/patch.sh` 改外部路径+清晰缺失提示，源码包不再含 jar；版本 `0.3.8 / 16`、HeadScript 重生成；构建 `dist/eg-obsidian-module-0.3.8.apk`（11,192,131 B，SHA-256 `2ce1e662ab7d594343d5359ff9999f570ff5008e2e4c290f6c634aef4326c056`），verify/迁移/toggle/UI/egabout/egspec/egr check 全过；未操作手机，待主代理安装后再发布 v0.3.8。
+  - v0.3.8 已由主代理安装到一加 13（`versionName=0.3.8 / versionCode=16`，设备端 base.apk SHA-256 `2ce1e662ab7d594343d5359ff9999f570ff5008e2e4c290f6c634aef4326c056` 与本地一致，已启动 Obsidian 一次）；主 WebView 设置读写/复制度/日志/WebDAV/备份在 session nonce 改造后功能正常、外部 WebView/iframe/跳转页面不可调用接口仍待用户真机确认；完整端到端回归（页面内保存保持滚动、EGM 0.7.0 网络漂移重绑、EGLC 真机落盘/导出、21 个 MCP 工具逐一调用、WebDAV 真实服务器往返加密备份/恢复）仍未验证。
+  - v0.3.7 已发布并保留：`dist/eg-obsidian-module-0.3.7.apk`（`0.3.7 / 15`，11,175,747 B，SHA-256 `bb553a3b41913f9b83b4841bac158d9041607a5f5ad7174cdcce1bbb24069ae9`），Release `https://github.com/ElegantGeek/EGObsidian/releases/tag/v0.3.7`；真机已安装（哈希一致、端口 25601），原生 titlebar 留白/不重叠视觉仍待用户截图确认。
   - v0.3.6 已构建 `dist/eg-obsidian-module-0.3.6.apk`（`0.3.6 / 13`，11,192,131 B，SHA-256 `f4613b55dad2ab782c99d639d8076b582f4f266e5c8d7e0026440defb44d0086`），主机侧 verify（PASS=23/WARN=1/FAIL=0/INFO=1）、迁移（15 项）、toggle（28 项）、UI 控件 232 项全通过；已由主代理安装到一加 13 并核对 versionName/versionCode/APK SHA-256 一致、Obsidian 已打开一次；本轮未操作手机。v0.3.6 去重标题/stepper 溢出/chips 紧凑的真机截图视觉仍待用户确认；其余端到端回归项同 v0.3.5 仍未验证。
   - v0.3.5 已完成 Review 清理与 GitHub 发布：发布仓库 `https://github.com/ElegantGeek/EGObsidian`（public，main），tag `v0.3.5`，Release `https://github.com/ElegantGeek/EGObsidian/releases/tag/v0.3.5`。
   - 最终 APK：`dist/eg-obsidian-module-0.3.5.apk`（`0.3.5 / 12`，11,192,131 B，SHA-256 `d737acea02c11ac3765bbb691505cce9065b7dc0bd2054748dfc583cc6020b08`）；发布集 4 文件位于 `versions/0.3.5/`（Artifact / Source / CHANGELOG / SHA256SUMS），与 GitHub Release 资产一致。
@@ -56,6 +61,7 @@
   |---|---|
   | EGM | 本地 Streamable HTTP MCP 服务端 SDK（当前 0.7.0） |
   | EGLC | 纯 Rust 日志 SDK 与 Android JNI 桥（当前 0.17.0） |
+  | EGLC 组件 | eglc-core、eglc-export、eglc-query、eglc-storage（内置 vendor 源码） |
   | libxposed API | LSPosed 模块 API 102（仅编译期依赖） |
   | Kotlin Stdlib / kotlin-reflect | Kotlin 运行时与反射库（2.4.20） |
   | jni | EGLC Rust 侧的 Java Native Interface 绑定 crate（0.21.1） |
